@@ -16,6 +16,9 @@ from ingestion.serializers import (
 from ingestion.services import SearchRequest, run_search
 
 
+@extend_schema(
+    tags=['Ingestion'],
+)
 class SearchView(APIView):
     @extend_schema(
         request=SearchRequestSerializer,
