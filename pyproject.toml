@@ -9,5 +9,10 @@ dependencies = [
     "djangorestframework>=3.17.1",
     "drf-spectacular>=0.29.0",
     "gunicorn>=25.3.0",
+    "psycopg[binary]>=3.3.3",
+]
+
+[dependency-groups]
+dev = [
     "ruff>=0.15.10",
 ]
