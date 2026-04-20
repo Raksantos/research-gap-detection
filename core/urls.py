@@ -6,17 +6,19 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 
+BASE_URL = 'api/'  # Base URL for all API endpoints
+
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("api/ingest/", include("ingestion.urls")),
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path(f"{BASE_URL}ingest/", include("ingestion.urls")),
+    path(f"{BASE_URL}schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
-        "api/docs/",
+        f"{BASE_URL}docs/",
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
     path(
-        "api/redoc/",
+        f"{BASE_URL}redoc/",
         SpectacularRedocView.as_view(url_name="schema"),
         name="redoc",
     ),
