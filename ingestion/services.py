@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+import logging
+from dataclasses import asdict, dataclass, field
+
+from django.db import transaction
+
+from ingestion.connectors.arxiv import ArxivConnector
+from ingestion.connectors.base import Connector
+from ingestion.connectors.openalex import OpenAlexConnector
+from ingestion.dedup import deduplicate
+from ingestion.filters import DocumentFilter
+from ingestion.models import Document
+from ingestion.normalization import NormalizedDocument
+
+log = logging.getLogger(__name__)
+
+CONNECTOR_REGISTRY: dict[str, type[Connector]] = {
+    OpenAlexConnector.source_name: OpenAlexConnector,
+    ArxivConnector.source_name: ArxivConnector,
+}
+
+DEFAULT_SOURCES = list(CONNECTOR_REGISTRY)
+DEFAULT_LIMIT = 50
+MAX_LIMIT = 200
+
+
+@dataclass(slots=True)
+class SearchRequest:
+    query: str
+    sources: list[str] = field(default_factory=lambda: DEFAULT_SOURCES.copy())
+    limit: int = DEFAULT_LIMIT
+    dedupe: bool = True
+    persist: bool = True
+    doc_filter: DocumentFilter = field(default_factory=DocumentFilter)
+
+
+@dataclass(slots=True)
+class SearchResult:
+    documents: list[NormalizedDocument]
+    per_source_counts: dict[str, int]
+    filtered_out: int
+    duplicates_collapsed: int
+    persisted: int
+
+
+def run_search(req: SearchRequest) -> SearchResult:
+    limit = max(1, min(req.limit, MAX_LIMIT))
+    per_source: dict[str, int] = {}
+    collected: list[NormalizedDocument] = []
+
+    for name in req.sources:
+        connector_cls = CONNECTOR_REGISTRY.get(name)
+        if connector_cls is None:
+            log.warning('unknown source %r, skipping', name)
+            continue
+        try:
+            docs = connector_cls().search(req.query, limit)
+        except Exception:
+            log.exception('connector %s failed for query=%r', name, req.query)
+            per_source[name] = 0
+            continue
+        per_source[name] = len(docs)
+        collected.extend(docs)
+
+    pre_filter = len(collected)
+    collected = req.doc_filter.apply(collected)
+    filtered_out = pre_filter - len(collected)
+
+    pre_dedup = len(collected)
+    if req.dedupe:
+        collected = deduplicate(collected)
+    duplicates_collapsed = pre_dedup - len(collected)
+
+    persisted = _persist(collected) if req.persist else 0
+
+    return SearchResult(
+        documents=collected,
+        per_source_counts=per_source,
+        filtered_out=filtered_out,
+        duplicates_collapsed=duplicates_collapsed,
+        persisted=persisted,
+    )
+
+
+@transaction.atomic
+def _persist(docs: list[NormalizedDocument]) -> int:
+    count = 0
+    for doc in docs:
+        defaults = asdict(doc)
+        defaults.pop('source')
+        defaults.pop('external_id')
+        update_defaults = {**defaults, 'abstract': doc.abstract or ''}
+        obj, created = Document.objects.update_or_create(
+            source=doc.source,
+            external_id=doc.external_id,
+            defaults=update_defaults,
+            create_defaults={**update_defaults, 'sources': [doc.source]},
+        )
+        if not created and doc.source not in (obj.sources or []):
+            obj.sources = list(dict.fromkeys([*(obj.sources or []), doc.source]))
+            obj.save(update_fields=['sources'])
+        count += 1
+    return count
