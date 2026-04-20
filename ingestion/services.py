@@ -52,12 +52,12 @@ def run_search(req: SearchRequest) -> SearchResult:
     for name in req.sources:
         connector_cls = CONNECTOR_REGISTRY.get(name)
         if connector_cls is None:
-            log.warning('unknown source %r, skipping', name)
+            log.warning("unknown source %r, skipping", name)
             continue
         try:
             docs = connector_cls().search(req.query, limit)
         except Exception:
-            log.exception('connector %s failed for query=%r', name, req.query)
+            log.exception("connector %s failed for query=%r", name, req.query)
             per_source[name] = 0
             continue
         per_source[name] = len(docs)
@@ -88,17 +88,17 @@ def _persist(docs: list[NormalizedDocument]) -> int:
     count = 0
     for doc in docs:
         defaults = asdict(doc)
-        defaults.pop('source')
-        defaults.pop('external_id')
-        update_defaults = {**defaults, 'abstract': doc.abstract or ''}
+        defaults.pop("source")
+        defaults.pop("external_id")
+        update_defaults = {**defaults, "abstract": doc.abstract or ""}
         obj, created = Document.objects.update_or_create(
             source=doc.source,
             external_id=doc.external_id,
             defaults=update_defaults,
-            create_defaults={**update_defaults, 'sources': [doc.source]},
+            create_defaults={**update_defaults, "sources": [doc.source]},
         )
         if not created and doc.source not in (obj.sources or []):
             obj.sources = list(dict.fromkeys([*(obj.sources or []), doc.source]))
-            obj.save(update_fields=['sources'])
+            obj.save(update_fields=["sources"])
         count += 1
     return count

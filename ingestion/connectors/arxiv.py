@@ -18,13 +18,13 @@ from ingestion.normalization import (
     normalize_title,
 )
 
-ARXIV_API_URL = 'https://export.arxiv.org/api/query'
+ARXIV_API_URL = "https://export.arxiv.org/api/query"
 ARXIV_MAX_PER_REQUEST = 100
 ARXIV_MIN_INTERVAL_S = 3.0  # arXiv asks for ≥ 3s between requests
 
 
 class ArxivConnector(Connector):
-    source_name = 'arxiv'
+    source_name = "arxiv"
 
     _last_request_at: float = 0.0
     _rate_limit_lock: threading.Lock = threading.Lock()
@@ -54,9 +54,9 @@ class ArxivConnector(Connector):
     ) -> list[dict[str, Any]]:
         self._respect_rate_limit()
         params = {
-            'search_query': f'all:{query}',
-            'start': start,
-            'max_results': page_size,
+            "search_query": f"all:{query}",
+            "start": start,
+            "max_results": page_size,
         }
         with httpx.Client(timeout=self.timeout) as client:
             resp = client.get(ARXIV_API_URL, params=params)
@@ -75,33 +75,30 @@ class ArxivConnector(Connector):
             cls._last_request_at = time.monotonic()
 
     def normalize(self, raw: dict[str, Any]) -> NormalizedDocument | None:
-        external_id = raw.get('id')
-        title = normalize_title(raw.get('title'))
+        external_id = raw.get("id")
+        title = normalize_title(raw.get("title"))
         if not external_id or not title:
             return None
 
-        authors = [
-            clean_text(a.get('name'))
-            for a in raw.get('authors') or []
-        ]
+        authors = [clean_text(a.get("name")) for a in raw.get("authors") or []]
         authors = [a for a in authors if a]
 
-        published = raw.get('published') or ''
+        published = raw.get("published") or ""
         year: int | None = None
         if len(published) >= 4 and published[:4].isdigit():
             year = int(published[:4])
 
-        tags = raw.get('tags') or []
-        keywords = [clean_text(t.get('term')) for t in tags if t.get('term')]
+        tags = raw.get("tags") or []
+        keywords = [clean_text(t.get("term")) for t in tags if t.get("term")]
         keywords = dedupe_preserve_order([k for k in keywords if k])
 
-        doi = normalize_doi(raw.get('arxiv_doi') or raw.get('doi'))
+        doi = normalize_doi(raw.get("arxiv_doi") or raw.get("doi"))
 
         return NormalizedDocument(
             source=self.source_name,
             external_id=external_id,
             title=title,
-            abstract=clean_text(raw.get('summary')),
+            abstract=clean_text(raw.get("summary")),
             authors=authors,
             year=year,
             doi=doi,

@@ -4,9 +4,9 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
-DOI_PREFIX_RE = re.compile(r'^(?:https?://)?(?:dx\.)?doi\.org/', re.IGNORECASE)
-DOI_VALID_RE = re.compile(r'^10\.\d+/\S+$')
-WHITESPACE_RE = re.compile(r'\s+')
+DOI_PREFIX_RE = re.compile(r"^(?:https?://)?(?:dx\.)?doi\.org/", re.IGNORECASE)
+DOI_VALID_RE = re.compile(r"^10\.\d+/\S+$")
+WHITESPACE_RE = re.compile(r"\s+")
 
 
 @dataclass(slots=True)
@@ -25,15 +25,15 @@ class NormalizedDocument:
 def clean_text(value: str | None) -> str | None:
     if not value:
         return None
-    value = unicodedata.normalize('NFKC', value)
-    value = WHITESPACE_RE.sub(' ', value).strip()
+    value = unicodedata.normalize("NFKC", value)
+    value = WHITESPACE_RE.sub(" ", value).strip()
     return value or None
 
 
 def normalize_doi(value: str | None) -> str | None:
     if not value:
         return None
-    doi = DOI_PREFIX_RE.sub('', value.strip()).lower()
+    doi = DOI_PREFIX_RE.sub("", value.strip()).lower()
     return doi if DOI_VALID_RE.match(doi) else None
 
 
@@ -43,10 +43,10 @@ def normalize_title(value: str | None) -> str | None:
 
 def title_key(value: str | None) -> str:
     """Aggressive normalization used for exact-title dedup matching."""
-    cleaned = clean_text(value) or ''
+    cleaned = clean_text(value) or ""
     cleaned = cleaned.lower()
-    cleaned = re.sub(r'[^\w\s]', ' ', cleaned)
-    return WHITESPACE_RE.sub(' ', cleaned).strip()
+    cleaned = re.sub(r"[^\w\s]", " ", cleaned)
+    return WHITESPACE_RE.sub(" ", cleaned).strip()
 
 
 def dedupe_preserve_order(values: list[str]) -> list[str]:

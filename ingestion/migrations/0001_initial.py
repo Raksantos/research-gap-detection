@@ -4,48 +4,88 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
-    dependencies = [
-    ]
+    dependencies = []
 
     operations = [
         migrations.CreateModel(
-            name='IngestionJob',
+            name="IngestionJob",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('query', models.TextField()),
-                ('sources', models.JSONField(default=list)),
-                ('limit', models.IntegerField(default=50)),
-                ('status', models.CharField(choices=[('pending', 'Pending'), ('running', 'Running'), ('success', 'Success'), ('failed', 'Failed')], default='pending', max_length=16)),
-                ('result_count', models.IntegerField(default=0)),
-                ('error', models.TextField(blank=True, default='')),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('finished_at', models.DateTimeField(blank=True, null=True)),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("query", models.TextField()),
+                ("sources", models.JSONField(default=list)),
+                ("limit", models.IntegerField(default=50)),
+                (
+                    "status",
+                    models.CharField(
+                        choices=[
+                            ("pending", "Pending"),
+                            ("running", "Running"),
+                            ("success", "Success"),
+                            ("failed", "Failed"),
+                        ],
+                        default="pending",
+                        max_length=16,
+                    ),
+                ),
+                ("result_count", models.IntegerField(default=0)),
+                ("error", models.TextField(blank=True, default="")),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("finished_at", models.DateTimeField(blank=True, null=True)),
             ],
         ),
         migrations.CreateModel(
-            name='Document',
+            name="Document",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('source', models.CharField(max_length=32)),
-                ('external_id', models.CharField(max_length=255)),
-                ('title', models.TextField()),
-                ('abstract', models.TextField(blank=True, default='')),
-                ('authors', models.JSONField(blank=True, default=list)),
-                ('year', models.IntegerField(blank=True, null=True)),
-                ('doi', models.CharField(blank=True, db_index=True, max_length=255, null=True)),
-                ('keywords', models.JSONField(blank=True, default=list)),
-                ('url', models.URLField(blank=True, max_length=1000, null=True)),
-                ('sources', models.JSONField(blank=True, default=list)),
-                ('raw', models.JSONField(blank=True, null=True)),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("source", models.CharField(max_length=32)),
+                ("external_id", models.CharField(max_length=255)),
+                ("title", models.TextField()),
+                ("abstract", models.TextField(blank=True, default="")),
+                ("authors", models.JSONField(blank=True, default=list)),
+                ("year", models.IntegerField(blank=True, null=True)),
+                (
+                    "doi",
+                    models.CharField(
+                        blank=True, db_index=True, max_length=255, null=True
+                    ),
+                ),
+                ("keywords", models.JSONField(blank=True, default=list)),
+                ("url", models.URLField(blank=True, max_length=1000, null=True)),
+                ("sources", models.JSONField(blank=True, default=list)),
+                ("raw", models.JSONField(blank=True, null=True)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
             ],
             options={
-                'indexes': [models.Index(fields=['year'], name='ingestion_d_year_392783_idx'), models.Index(fields=['source'], name='ingestion_d_source_5e6ab9_idx')],
-                'constraints': [models.UniqueConstraint(fields=('source', 'external_id'), name='uniq_source_external_id')],
+                "indexes": [
+                    models.Index(fields=["year"], name="ingestion_d_year_392783_idx"),
+                    models.Index(
+                        fields=["source"], name="ingestion_d_source_5e6ab9_idx"
+                    ),
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("source", "external_id"), name="uniq_source_external_id"
+                    )
+                ],
             },
         ),
     ]

@@ -17,16 +17,16 @@ from ingestion.services import SearchRequest, run_search
 
 
 @extend_schema(
-    tags=['Ingestion'],
+    tags=["Ingestion"],
 )
 class SearchView(APIView):
     @extend_schema(
         request=SearchRequestSerializer,
         responses=SearchResponseSerializer,
-        operation_id='ingestion_search',
+        operation_id="ingestion_search",
         description=(
-            'Run a query against the configured corpus sources (OpenAlex, '
-            'arXiv), normalize, filter, deduplicate and optionally persist.'
+            "Run a query against the configured corpus sources (OpenAlex, "
+            "arXiv), normalize, filter, deduplicate and optionally persist."
         ),
     )
     def post(self, request: Request) -> Response:
@@ -35,26 +35,26 @@ class SearchView(APIView):
         data = serializer.validated_data
 
         doc_filter = DocumentFilter(
-            year_min=data.get('year_min'),
-            year_max=data.get('year_max'),
-            require_abstract=data.get('require_abstract', False),
+            year_min=data.get("year_min"),
+            year_max=data.get("year_max"),
+            require_abstract=data.get("require_abstract", False),
         )
         req = SearchRequest(
-            query=data['query'],
-            sources=list(data.get('sources') or []),
-            limit=data['limit'],
-            dedupe=data['dedupe'],
-            persist=data['persist'],
+            query=data["query"],
+            sources=list(data.get("sources") or []),
+            limit=data["limit"],
+            dedupe=data["dedupe"],
+            persist=data["persist"],
             doc_filter=doc_filter,
         )
         result = run_search(req)
 
         payload = {
-            'documents': [asdict(d) for d in result.documents],
-            'per_source_counts': result.per_source_counts,
-            'filtered_out': result.filtered_out,
-            'duplicates_collapsed': result.duplicates_collapsed,
-            'persisted': result.persisted,
+            "documents": [asdict(d) for d in result.documents],
+            "per_source_counts": result.per_source_counts,
+            "filtered_out": result.filtered_out,
+            "duplicates_collapsed": result.duplicates_collapsed,
+            "persisted": result.persisted,
         }
         response = SearchResponseSerializer(payload)
         return Response(response.data, status=status.HTTP_200_OK)

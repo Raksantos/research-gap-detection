@@ -5,7 +5,7 @@ class Document(models.Model):
     source = models.CharField(max_length=32)
     external_id = models.CharField(max_length=255)
     title = models.TextField()
-    abstract = models.TextField(blank=True, default='')
+    abstract = models.TextField(blank=True, default="")
     authors = models.JSONField(default=list, blank=True)
     year = models.IntegerField(null=True, blank=True)
     doi = models.CharField(max_length=255, null=True, blank=True, db_index=True)
@@ -20,25 +20,25 @@ class Document(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=['source', 'external_id'],
-                name='uniq_source_external_id',
+                fields=["source", "external_id"],
+                name="uniq_source_external_id",
             ),
         ]
         indexes = [
-            models.Index(fields=['year']),
-            models.Index(fields=['source']),
+            models.Index(fields=["year"]),
+            models.Index(fields=["source"]),
         ]
 
     def __str__(self) -> str:
-        return f'[{self.source}] {self.title[:80]}'
+        return f"[{self.source}] {self.title[:80]}"
 
 
 class IngestionJob(models.Model):
     class Status(models.TextChoices):
-        PENDING = 'pending'
-        RUNNING = 'running'
-        SUCCESS = 'success'
-        FAILED = 'failed'
+        PENDING = "pending"
+        RUNNING = "running"
+        SUCCESS = "success"
+        FAILED = "failed"
 
     query = models.TextField()
     sources = models.JSONField(default=list)
@@ -47,10 +47,10 @@ class IngestionJob(models.Model):
         max_length=16, choices=Status.choices, default=Status.PENDING
     )
     result_count = models.IntegerField(default=0)
-    error = models.TextField(blank=True, default='')
+    error = models.TextField(blank=True, default="")
 
     created_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self) -> str:
-        return f'Job({self.id}, {self.status}, {self.query[:40]!r})'
+        return f"Job({self.id}, {self.status}, {self.query[:40]!r})"

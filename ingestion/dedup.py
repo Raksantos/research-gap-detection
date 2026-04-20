@@ -12,27 +12,29 @@ DEFAULT_TITLE_RATIO = 92
 
 def _author_last_name(author: str) -> str:
     author = author.strip()
-    if ',' in author:
-        return author.split(',', 1)[0].strip().lower()
+    if "," in author:
+        return author.split(",", 1)[0].strip().lower()
     parts = author.split()
-    return parts[-1].lower() if parts else ''
+    return parts[-1].lower() if parts else ""
 
 
 def _author_overlap(a: list[str], b: list[str]) -> int:
     last_a = {_author_last_name(x) for x in a if x}
     last_b = {_author_last_name(x) for x in b if x}
-    return len((last_a & last_b) - {''})
+    return len((last_a & last_b) - {""})
 
 
 def _score_doc(doc: NormalizedDocument) -> tuple[int, int, int]:
     return (
         1 if doc.doi else 0,
-        len(doc.abstract or ''),
+        len(doc.abstract or ""),
         len(doc.authors),
     )
 
 
-def _merge(primary: NormalizedDocument, other: NormalizedDocument) -> NormalizedDocument:
+def _merge(
+    primary: NormalizedDocument, other: NormalizedDocument
+) -> NormalizedDocument:
     if _score_doc(other) > _score_doc(primary):
         primary, other = other, primary
     merged_keywords = list(dict.fromkeys([*primary.keywords, *other.keywords]))
@@ -73,14 +75,14 @@ def deduplicate(
         existing = by_title.get(tkey)
         by_title[tkey] = _merge(existing, doc) if existing else doc
 
-    survivors: list[NormalizedDocument] = list(by_doi.values()) + list(by_title.values())
+    survivors: list[NormalizedDocument] = list(by_doi.values()) + list(
+        by_title.values()
+    )
 
     # Block fuzzy candidates by (year, first-author-last-name) to avoid O(n^2).
     blocks: dict[tuple[int | None, str], list[int]] = defaultdict(list)
     for idx, doc in enumerate(survivors):
-        first_author_last = (
-            _author_last_name(doc.authors[0]) if doc.authors else ''
-        )
+        first_author_last = _author_last_name(doc.authors[0]) if doc.authors else ""
         blocks[(doc.year, first_author_last)].append(idx)
 
     merged_out: list[NormalizedDocument | None] = list(survivors)
@@ -100,9 +102,10 @@ def deduplicate(
                 ratio = fuzz.token_set_ratio(
                     a.title, b.title, processor=rf_utils.default_process
                 )
-                if ratio >= title_ratio_threshold and _author_overlap(
-                    a.authors, b.authors
-                ) >= 1:
+                if (
+                    ratio >= title_ratio_threshold
+                    and _author_overlap(a.authors, b.authors) >= 1
+                ):
                     merged_out[i] = _merge(a, b)
                     merged_out[j] = None
 

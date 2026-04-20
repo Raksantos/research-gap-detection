@@ -21,7 +21,7 @@ class DocumentFilter:
             return False
         if self.year_max is not None and (doc.year is None or doc.year > self.year_max):
             return False
-        abstract_len = len(doc.abstract or '')
+        abstract_len = len(doc.abstract or "")
         if self.require_abstract and abstract_len == 0:
             return False
         if abstract_len and abstract_len < self.min_abstract_len:

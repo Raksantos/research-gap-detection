@@ -1,17 +1,16 @@
 ## Descrição
-Implementação da camada de ingestão (`ingestion`) do sistema de detecção de lacunas de pesquisa, incluindo conectores para OpenAlex e arXiv, normalização, filtragem, deduplicação, persistência opcional e endpoint REST de busca unificada.
+<!-- Descreva de forma clara e objetiva o que este PR entrega e qual problema resolve. -->
 
 ## O que foi feito?
-- [x] Implementação da lógica no `Service` ou `Manager` (`ingestion/services.py`, `ingestion/normalization.py`, `ingestion/dedup.py`, `ingestion/filters.py`).
-- [x] Criação das rotas (`urls.py`) e visualizações (`views.py`) — endpoint `POST /api/ingest/search/`.
-- [x] Integração com o Postgres (Criação de `Models` / `Migrations`) — `ingestion/models.py` e `ingestion/migrations/0001_initial.py`.
-- [x] Implementação de Serializers para validação (Django Rest Framework) — `SearchRequestSerializer` e `SearchResponseSerializer`.
-- [x] Conectores externos: `ingestion/connectors/openalex.py`, `ingestion/connectors/arxiv.py` e contrato base em `ingestion/connectors/base.py`.
-- [x] Atualização do `README.md` com a especificação da camada de ingestão e da API.
+- [ ] Implementação da lógica no `Service` ou `Manager`.
+- [ ] Criação/alteração de rotas (`urls.py`) e visualizações (`views.py`).
+- [ ] Integração com o Postgres (criação/alteração de `Models` / `Migrations`).
+- [ ] Implementação de `Serializers` para validação (Django Rest Framework).
+- [ ] Atualização da documentação (`README.md`, Swagger/ReDoc).
 
 ## Como testar?
 
-1. Execute as migrações:
+1. Execute as migrações (se aplicável):
     ```bash
     python manage.py migrate
     ```
@@ -19,32 +18,18 @@ Implementação da camada de ingestão (`ingestion`) do sistema de detecção de
     ```bash
     python manage.py runserver
     ```
-3. Use o Insomnia/Postman para chamar o endpoint: `POST /api/ingest/search/`.
-4. Payload esperado:
-   ```json
-   {
-     "query": "retrieval augmented generation",
-     "sources": ["openalex", "arxiv"],
-     "limit": 20,
-     "dedupe": true,
-     "persist": false,
-     "year_min": 2022,
-     "year_max": 2026,
-     "require_abstract": true
-   }
-   ```
-5. Documentação interativa disponível em `/api/docs/` (Swagger) e `/api/redoc/`.
-6. Rode a suíte de testes:
+3. Chame o(s) endpoint(s) afetados via Insomnia/Postman ou `curl`.
+4. Rode a suíte de testes relacionada:
    ```bash
-   python manage.py test ingestion
+   python manage.py test <app>
    ```
 
 ## Checklist de verificação
 
-- [x] O código segue os padrões de estilo do projeto.
-- [x] Foram adicionados/atualizados testes unitários ou de integração (`test_arxiv`, `test_openalex`, `test_dedup`, `test_normalization`, `test_view`).
-- [x] A documentação (Swagger/OpenAPI) reflete as mudanças (via `drf-spectacular`).
-- [ ] As variáveis de ambiente foram atualizadas no `.env.example`.
+- [ ] O código segue os padrões de estilo do projeto (PEP8).
+- [ ] Foram adicionados/atualizados testes unitários ou de integração.
+- [ ] A documentação (Swagger/OpenAPI) reflete as mudanças.
+- [ ] As variáveis de ambiente foram atualizadas no `.env.example` (se aplicável).
 
 ## Links Relacionados
 
@@ -55,8 +40,4 @@ Implementação da camada de ingestão (`ingestion`) do sistema de detecção de
 
 
 ## Observações
-
-- [x] O código segue as normas da PEP8 (Estilo Python).
-- [x] Foram adicionados/atualizados testes (pytest ou django.test).
-- [x] A documentação (Swagger/ReDoc) reflete as mudanças.
-- [ ] As variáveis de ambiente foram atualizadas no .env.example.
+<!-- Pontos de atenção, decisões de design, trade-offs, follow-ups. -->
