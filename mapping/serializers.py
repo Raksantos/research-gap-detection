@@ -29,3 +29,21 @@ class EntitiesResponseSerializer(serializers.Serializer):
     type = serializers.CharField(required=False, allow_null=True)
     total = serializers.IntegerField()
     entities = EntitySerializer(many=True)
+
+
+class CoOccurrenceEndpointSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    type = serializers.CharField()
+    name = serializers.CharField()
+
+
+class CoOccurrenceEdgeSerializer(serializers.Serializer):
+    entity_a = CoOccurrenceEndpointSerializer()
+    entity_b = CoOccurrenceEndpointSerializer()
+    weight = serializers.IntegerField()
+
+
+class CoOccurrencesResponseSerializer(serializers.Serializer):
+    job_id = serializers.IntegerField()
+    total = serializers.IntegerField()
+    edges = CoOccurrenceEdgeSerializer(many=True)

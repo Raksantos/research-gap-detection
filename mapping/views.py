@@ -8,14 +8,17 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from mapping.models import Cluster, Entity, MappingJob
+from mapping.models import Cluster, CoOccurrence, Entity, MappingJob
 from mapping.serializers import (
+    CoOccurrencesResponseSerializer,
     EntitiesResponseSerializer,
     TopicsResponseSerializer,
 )
 
 DEFAULT_ENTITY_LIMIT = 50
 MAX_ENTITY_LIMIT = 500
+DEFAULT_COOC_LIMIT = 100
+MAX_COOC_LIMIT = 1000
 
 
 @extend_schema(tags=["Mapping"])
@@ -134,4 +137,81 @@ class EntitiesView(APIView):
         }
         return Response(
             EntitiesResponseSerializer(payload).data, status=status.HTTP_200_OK
+        )
+
+
+@extend_schema(tags=["Mapping"])
+class CoOccurrencesView(APIView):
+    @extend_schema(
+        operation_id="mapping_cooccurrences",
+        description=(
+            "List co-occurrence edges between entities for a mapping job. "
+            "If `job_id` is omitted, returns edges of the latest successful job."
+        ),
+        parameters=[
+            OpenApiParameter(name="job_id", required=False, type=int),
+            OpenApiParameter(name="min_weight", required=False, type=int),
+            OpenApiParameter(name="limit", required=False, type=int),
+        ],
+        responses=CoOccurrencesResponseSerializer,
+    )
+    def get(self, request: Request) -> Response:
+        job_id = request.query_params.get("job_id")
+        if job_id is not None:
+            try:
+                job = MappingJob.objects.get(pk=int(job_id))
+            except (MappingJob.DoesNotExist, ValueError):
+                return Response(
+                    {"detail": "job not found"}, status=status.HTTP_404_NOT_FOUND
+                )
+        else:
+            job = (
+                MappingJob.objects.filter(
+                    status=MappingJob.Status.SUCCESS, cooccurrences__isnull=False
+                )
+                .order_by("-finished_at")
+                .distinct()
+                .first()
+            )
+            if job is None:
+                return Response(
+                    {"detail": "no successful cooccurrence job yet"},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+        try:
+            min_weight = int(request.query_params.get("min_weight", 1))
+            limit = int(request.query_params.get("limit", DEFAULT_COOC_LIMIT))
+        except ValueError:
+            return Response(
+                {"detail": "min_weight and limit must be integers"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        limit = max(1, min(limit, MAX_COOC_LIMIT))
+
+        qs = (
+            CoOccurrence.objects.filter(job=job, weight__gte=min_weight)
+            .select_related("entity_a", "entity_b")
+            .order_by("-weight", "id")
+        )
+        edges = [
+            {
+                "entity_a": {
+                    "id": e.entity_a_id,
+                    "type": e.entity_a.type,
+                    "name": e.entity_a.name,
+                },
+                "entity_b": {
+                    "id": e.entity_b_id,
+                    "type": e.entity_b.type,
+                    "name": e.entity_b.name,
+                },
+                "weight": e.weight,
+            }
+            for e in qs[:limit]
+        ]
+        payload = {"job_id": job.id, "total": qs.count(), "edges": edges}
+        return Response(
+            CoOccurrencesResponseSerializer(payload).data,
+            status=status.HTTP_200_OK,
         )
