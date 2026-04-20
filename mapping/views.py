@@ -1,13 +1,21 @@
 from __future__ import annotations
 
+from django.db.models import Count
+
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from mapping.models import Cluster, MappingJob
-from mapping.serializers import TopicsResponseSerializer
+from mapping.models import Cluster, Entity, MappingJob
+from mapping.serializers import (
+    EntitiesResponseSerializer,
+    TopicsResponseSerializer,
+)
+
+DEFAULT_ENTITY_LIMIT = 50
+MAX_ENTITY_LIMIT = 500
 
 
 @extend_schema(tags=["Mapping"])
@@ -61,4 +69,69 @@ class TopicsView(APIView):
         }
         return Response(
             TopicsResponseSerializer(payload).data, status=status.HTTP_200_OK
+        )
+
+
+@extend_schema(tags=["Mapping"])
+class EntitiesView(APIView):
+    @extend_schema(
+        operation_id="mapping_entities",
+        description=(
+            "List extracted entities (methods/datasets/tasks/metrics) ranked by "
+            "number of documents that mention them."
+        ),
+        parameters=[
+            OpenApiParameter(
+                name="type",
+                required=False,
+                type=str,
+                enum=[c.value for c in Entity.Type],
+            ),
+            OpenApiParameter(name="limit", required=False, type=int),
+        ],
+        responses=EntitiesResponseSerializer,
+    )
+    def get(self, request: Request) -> Response:
+        entity_type = request.query_params.get("type")
+        if entity_type is not None and entity_type not in {
+            c.value for c in Entity.Type
+        }:
+            return Response(
+                {"detail": f"invalid entity type {entity_type!r}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            limit = int(request.query_params.get("limit", DEFAULT_ENTITY_LIMIT))
+        except ValueError:
+            return Response(
+                {"detail": "limit must be an integer"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        limit = max(1, min(limit, MAX_ENTITY_LIMIT))
+
+        qs = Entity.objects.all()
+        if entity_type:
+            qs = qs.filter(type=entity_type)
+        qs = qs.annotate(document_count=Count("documents")).order_by(
+            "-document_count", "normalized_name"
+        )
+
+        entities = [
+            {
+                "id": e.id,
+                "type": e.type,
+                "name": e.name,
+                "normalized_name": e.normalized_name,
+                "document_count": e.document_count,
+            }
+            for e in qs[:limit]
+        ]
+        payload = {
+            "type": entity_type,
+            "total": qs.count(),
+            "entities": entities,
+        }
+        return Response(
+            EntitiesResponseSerializer(payload).data, status=status.HTTP_200_OK
         )

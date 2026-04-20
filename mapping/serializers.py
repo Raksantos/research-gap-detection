@@ -15,3 +15,17 @@ class TopicsResponseSerializer(serializers.Serializer):
     job_id = serializers.IntegerField()
     job_status = serializers.CharField()
     topics = TopicSerializer(many=True)
+
+
+class EntitySerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    type = serializers.CharField()
+    name = serializers.CharField()
+    normalized_name = serializers.CharField()
+    document_count = serializers.IntegerField()
+
+
+class EntitiesResponseSerializer(serializers.Serializer):
+    type = serializers.CharField(required=False, allow_null=True)
+    total = serializers.IntegerField()
+    entities = EntitySerializer(many=True)
