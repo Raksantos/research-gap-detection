@@ -36,7 +36,7 @@ Implementação da camada de ingestão (`ingestion`) do sistema de detecção de
 5. Documentação interativa disponível em `/api/docs/` (Swagger) e `/api/redoc/`.
 6. Rode a suíte de testes:
    ```bash
-   pytest ingestion/tests
+   python manage.py test ingestion
    ```
 
 ## Checklist de verificação

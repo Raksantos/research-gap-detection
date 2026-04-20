@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Iterable
 from typing import Any
@@ -17,7 +18,7 @@ from ingestion.normalization import (
     normalize_title,
 )
 
-ARXIV_API_URL = 'http://export.arxiv.org/api/query'
+ARXIV_API_URL = 'https://export.arxiv.org/api/query'
 ARXIV_MAX_PER_REQUEST = 100
 ARXIV_MIN_INTERVAL_S = 3.0  # arXiv asks for ≥ 3s between requests
 
@@ -26,6 +27,7 @@ class ArxivConnector(Connector):
     source_name = 'arxiv'
 
     _last_request_at: float = 0.0
+    _rate_limit_lock: threading.Lock = threading.Lock()
 
     def fetch(self, query: str, limit: int) -> Iterable[dict[str, Any]]:
         remaining = max(0, limit)
@@ -63,10 +65,14 @@ class ArxivConnector(Connector):
         return list(parsed.entries or [])
 
     def _respect_rate_limit(self) -> None:
-        delta = time.monotonic() - type(self)._last_request_at
-        if delta < ARXIV_MIN_INTERVAL_S:
-            time.sleep(ARXIV_MIN_INTERVAL_S - delta)
-        type(self)._last_request_at = time.monotonic()
+        # TODO: Replace with a shared (e.g. Redis-backed) limiter once the
+        # ingestion runner scales beyond a single process.
+        cls = type(self)
+        with cls._rate_limit_lock:
+            delta = time.monotonic() - cls._last_request_at
+            if delta < ARXIV_MIN_INTERVAL_S:
+                time.sleep(ARXIV_MIN_INTERVAL_S - delta)
+            cls._last_request_at = time.monotonic()
 
     def normalize(self, raw: dict[str, Any]) -> NormalizedDocument | None:
         external_id = raw.get('id')

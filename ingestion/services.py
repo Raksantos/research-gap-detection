@@ -90,16 +90,14 @@ def _persist(docs: list[NormalizedDocument]) -> int:
         defaults = asdict(doc)
         defaults.pop('source')
         defaults.pop('external_id')
-        obj, _created = Document.objects.update_or_create(
+        update_defaults = {**defaults, 'abstract': doc.abstract or ''}
+        obj, created = Document.objects.update_or_create(
             source=doc.source,
             external_id=doc.external_id,
-            defaults={
-                **defaults,
-                'abstract': doc.abstract or '',
-                'sources': [doc.source],
-            },
+            defaults=update_defaults,
+            create_defaults={**update_defaults, 'sources': [doc.source]},
         )
-        if doc.source not in (obj.sources or []):
+        if not created and doc.source not in (obj.sources or []):
             obj.sources = list(dict.fromkeys([*(obj.sources or []), doc.source]))
             obj.save(update_fields=['sources'])
         count += 1

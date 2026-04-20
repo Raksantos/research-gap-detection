@@ -10,7 +10,7 @@ class SearchRequestSerializer(serializers.Serializer):
     sources = serializers.ListField(
         child=serializers.ChoiceField(choices=DEFAULT_SOURCES),
         required=False,
-        default=list(DEFAULT_SOURCES),
+        default=lambda: list(DEFAULT_SOURCES),
     )
     limit = serializers.IntegerField(
         required=False, default=DEFAULT_LIMIT, min_value=1, max_value=MAX_LIMIT
