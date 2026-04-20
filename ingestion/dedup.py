@@ -21,7 +21,7 @@ def _author_last_name(author: str) -> str:
 def _author_overlap(a: list[str], b: list[str]) -> int:
     last_a = {_author_last_name(x) for x in a if x}
     last_b = {_author_last_name(x) for x in b if x}
-    return len(last_a & last_b - {''})
+    return len((last_a & last_b) - {''})
 
 
 def _score_doc(doc: NormalizedDocument) -> tuple[int, int, int]:

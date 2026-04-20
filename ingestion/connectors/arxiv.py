@@ -92,9 +92,8 @@ class ArxivConnector(Connector):
             year = int(published[:4])
 
         tags = raw.get('tags') or []
-        keywords = dedupe_preserve_order(
-            [clean_text(t.get('term')) for t in tags if t.get('term')]  # type: ignore[misc]
-        )
+        keywords = [clean_text(t.get('term')) for t in tags if t.get('term')]
+        keywords = dedupe_preserve_order([k for k in keywords if k])
 
         doi = normalize_doi(raw.get('arxiv_doi') or raw.get('doi'))
 
