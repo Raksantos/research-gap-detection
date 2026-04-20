@@ -11,6 +11,7 @@ BASE_URL = 'api/'  # Base URL for all API endpoints
 urlpatterns = [
     path("admin/", admin.site.urls),
     path(f"{BASE_URL}ingest/", include("ingestion.urls")),
+    path(f"{BASE_URL}mapping/", include("mapping.urls")),
     path(f"{BASE_URL}schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
         f"{BASE_URL}docs/",
