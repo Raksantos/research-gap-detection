@@ -6,7 +6,6 @@ from collections.abc import Iterable
 from itertools import combinations
 
 from django.db import transaction
-from django.utils import timezone
 
 from ingestion.models import Document
 from mapping.models import CoOccurrence, DocumentEntity, MappingJob
@@ -50,10 +49,8 @@ def build_cooccurrences(
         job.stats = {
             **(job.stats or {}),
             "cooccurrence_edges": len(edges),
-            "cooccurrence_documents": len(entities_by_doc),
+            "cooccurrence_documents": contributing_docs,
         }
-        job.status = MappingJob.Status.SUCCESS
-        job.finished_at = timezone.now()
-        job.save(update_fields=["stats", "status", "finished_at"])
+        job.save(update_fields=["stats"])
 
     return len(edges)

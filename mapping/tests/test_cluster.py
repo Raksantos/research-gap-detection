@@ -75,8 +75,8 @@ class ClusterServiceTests(TestCase):
         self.assertEqual(DocumentCluster.objects.count(), 3)  # noise skipped
 
         job.refresh_from_db()
-        self.assertEqual(job.status, MappingJob.Status.SUCCESS)
-        self.assertIsNotNone(job.finished_at)
+        self.assertEqual(job.status, MappingJob.Status.RUNNING)
+        self.assertIsNone(job.finished_at)
         self.assertEqual(job.stats["clusters"], 2)
         self.assertEqual(job.stats["clustered_documents"], 3)
         self.assertEqual(job.stats["noise_documents"], 1)

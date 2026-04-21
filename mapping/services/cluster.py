@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from django.db import transaction
-from django.utils import timezone
 
 from ingestion.models import Document
 from mapping.models import Cluster, DocumentCluster, DocumentEmbedding, MappingJob
@@ -150,8 +149,6 @@ def _persist(
         "clustered_documents": len(memberships),
         "noise_documents": noise_count,
     }
-    job.status = MappingJob.Status.SUCCESS
-    job.finished_at = timezone.now()
-    job.save(update_fields=["stats", "status", "finished_at"])
+    job.save(update_fields=["stats"])
 
     return list(clusters.values())

@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from celery import shared_task
+
+from ingestion.models import Document
+from mapping.models import MappingJob
+from mapping.services.cluster import (
+    DEFAULT_MIN_TOPIC_SIZE,
+    DEFAULT_TOP_KEYWORDS,
+    BERTopicClusterer,
+)
+from mapping.services.embed import DEFAULT_MODEL, SentenceTransformerEmbedder
+from mapping.services.pipeline import run_mapping_pipeline
+
+log = logging.getLogger(__name__)
+
+
+def _resolve_documents(document_filter: dict[str, Any]) -> list[Document]:
+    qs = Document.objects.all()
+    source = document_filter.get("source")
+    if source:
+        qs = qs.filter(source=source)
+    limit = document_filter.get("limit")
+    qs = qs.order_by("id")
+    if limit:
+        qs = qs[: int(limit)]
+    return list(qs)
+
+
+@shared_task(name="mapping.run_mapping_job", bind=True)
+def run_mapping_job(
+    self,
+    job_id: int,
+    model_name: str = DEFAULT_MODEL,
+    min_topic_size: int = DEFAULT_MIN_TOPIC_SIZE,
+    top_n_words: int = DEFAULT_TOP_KEYWORDS,
+) -> dict[str, Any]:
+    """Execute the mapping pipeline for an existing MappingJob."""
+    job = MappingJob.objects.get(pk=job_id)
+    documents = _resolve_documents(job.document_filter or {})
+    if not documents:
+        job.status = MappingJob.Status.FAILED
+        job.error = "no documents matched the job filter"
+        job.save(update_fields=["status", "error"])
+        raise ValueError(job.error)
+
+    embedder = SentenceTransformerEmbedder(model_name=model_name)
+    clusterer = BERTopicClusterer(
+        min_topic_size=min_topic_size, top_n_words=top_n_words
+    )
+    run_mapping_pipeline(job, documents, embedder, clusterer)
+    job.refresh_from_db()
+    return {"job_id": job.id, "status": job.status, "stats": job.stats}

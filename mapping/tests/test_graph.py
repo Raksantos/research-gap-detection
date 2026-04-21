@@ -59,14 +59,14 @@ class BuildCooccurrencesTests(TestCase):
         for edge in CoOccurrence.objects.filter(job=job):
             self.assertLess(edge.entity_a_id, edge.entity_b_id)
 
-    def test_marks_job_success_with_stats(self):
+    def test_writes_stats_without_finalizing_job(self):
         job = MappingJob.objects.create(status=MappingJob.Status.RUNNING)
         build_cooccurrences(job, self.docs)
         job.refresh_from_db()
-        self.assertEqual(job.status, MappingJob.Status.SUCCESS)
+        self.assertEqual(job.status, MappingJob.Status.RUNNING)
         self.assertEqual(job.stats["cooccurrence_edges"], 3)
         self.assertEqual(job.stats["cooccurrence_documents"], 2)
-        self.assertIsNotNone(job.finished_at)
+        self.assertIsNone(job.finished_at)
 
     def test_raises_on_empty_input(self):
         job = MappingJob.objects.create()

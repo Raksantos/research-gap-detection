@@ -8,13 +8,28 @@ services:
       - -c
       - |
         python manage.py migrate
-        gunicorn -b 0.0.0.0:8000 sare_backend.wsgi:application --workers 3
+        gunicorn -b 0.0.0.0:8000 core.wsgi:application --workers 3
     volumes:
       - .:/app
     ports:
       - 8000:8000
     depends_on:
       db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    tty: true
+  worker:
+    build: .
+    hostname: worker
+    env_file: .env
+    command: celery -A core worker -l INFO
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     tty: true
   db:
@@ -28,6 +43,16 @@ services:
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-d", "postgres"]
+      interval: 5s
+      timeout: 2s
+      retries: 5
+  redis:
+    image: "redis:7.4-alpine"
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 2s
       retries: 5

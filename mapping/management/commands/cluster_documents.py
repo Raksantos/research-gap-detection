@@ -58,6 +58,10 @@ class Command(BaseCommand):
             job.save(update_fields=["status", "error", "finished_at"])
             raise CommandError(f"Clustering failed: {exc}") from exc
 
+        job.status = MappingJob.Status.SUCCESS
+        job.finished_at = timezone.now()
+        job.save(update_fields=["status", "finished_at"])
+
         self.stdout.write(
             self.style.SUCCESS(
                 f"Done. job={job.id} clusters={len(clusters)} stats={job.stats}"

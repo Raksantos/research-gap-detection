@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+from unittest.mock import patch
+
+from django.test import TestCase, override_settings
+
+from ingestion.models import Document
+from mapping.models import MappingJob
+from mapping.services.cluster import ClusteringResult, TopicInfo
+from mapping.tasks import run_mapping_job
+from mapping.tests.test_cluster import FakeClusterer
+from mapping.tests.test_embed import FakeEmbedder
+
+
+def _doc(i: int, title: str) -> Document:
+    return Document.objects.create(
+        source="arxiv", external_id=f"A{i}", title=title, abstract="abs"
+    )
+
+
+@override_settings(CELERY_TASK_ALWAYS_EAGER=True, CELERY_TASK_EAGER_PROPAGATES=True)
+class RunMappingJobTaskTests(TestCase):
+    def setUp(self):
+        self.docs = [
+            _doc(0, "BERT on SQuAD"),
+            _doc(1, "RAG and BERT"),
+            _doc(2, "something else"),
+        ]
+        self.clusterer = FakeClusterer(
+            ClusteringResult(
+                topic_per_doc=[0, 0, -1],
+                topics={
+                    0: TopicInfo(
+                        topic_id=0,
+                        label="0_bert",
+                        keywords=["bert"],
+                        size=2,
+                    ),
+                },
+            )
+        )
+
+    def test_task_runs_pipeline_and_returns_stats(self):
+        job = MappingJob.objects.create(document_filter={"source": "arxiv"})
+
+        with (
+            patch(
+                "mapping.tasks.SentenceTransformerEmbedder",
+                return_value=FakeEmbedder(),
+            ),
+            patch(
+                "mapping.tasks.BERTopicClusterer",
+                return_value=self.clusterer,
+            ),
+        ):
+            result = run_mapping_job.delay(job.id).get()
+
+        self.assertEqual(result["status"], "success")
+        self.assertEqual(result["job_id"], job.id)
+        self.assertEqual(result["stats"]["documents"], 3)
+        self.assertEqual(result["stats"]["clusters"], 1)
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, MappingJob.Status.SUCCESS)
+        self.assertEqual(
+            sorted(job.document_filter["document_ids"]),
+            sorted(d.id for d in self.docs),
+        )
+
+    def test_task_fails_cleanly_when_no_documents_match(self):
+        job = MappingJob.objects.create(document_filter={"source": "nonexistent"})
+        with (
+            patch("mapping.tasks.SentenceTransformerEmbedder"),
+            patch("mapping.tasks.BERTopicClusterer"),
+            self.assertRaises(ValueError),
+        ):
+            run_mapping_job.delay(job.id).get()
+
+        job.refresh_from_db()
+        self.assertEqual(job.status, MappingJob.Status.FAILED)
+        self.assertIn("no documents", job.error)
