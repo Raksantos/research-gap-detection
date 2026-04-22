@@ -31,6 +31,8 @@ DEFAULT_SUMMARY_TOPIC_LIMIT = 10
 DEFAULT_SUMMARY_ENTITY_LIMIT = 20
 DEFAULT_SUMMARY_COOC_LIMIT = 30
 
+JOB_NOT_FOUND = {"detail": "job not found"}
+
 
 def _serialize_job(job: MappingJob) -> dict:
     return {
@@ -63,9 +65,7 @@ class TopicsView(APIView):
             try:
                 job = MappingJob.objects.get(pk=int(job_id))
             except (MappingJob.DoesNotExist, ValueError):
-                return Response(
-                    {"detail": "job not found"}, status=status.HTTP_404_NOT_FOUND
-                )
+                return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
         else:
             job = (
                 MappingJob.objects.filter(status=MappingJob.Status.SUCCESS)
@@ -184,9 +184,7 @@ class CoOccurrencesView(APIView):
             try:
                 job = MappingJob.objects.get(pk=int(job_id))
             except (MappingJob.DoesNotExist, ValueError):
-                return Response(
-                    {"detail": "job not found"}, status=status.HTTP_404_NOT_FOUND
-                )
+                return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
         else:
             job = (
                 MappingJob.objects.filter(
@@ -368,9 +366,7 @@ class MappingJobSummaryView(APIView):
         try:
             job = MappingJob.objects.get(pk=job_id)
         except MappingJob.DoesNotExist:
-            return Response(
-                {"detail": "job not found"}, status=status.HTTP_404_NOT_FOUND
-            )
+            return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
 
         try:
             topics_limit = int(
@@ -460,9 +456,7 @@ class MappingJobDetailView(APIView):
         try:
             job = MappingJob.objects.get(pk=job_id)
         except MappingJob.DoesNotExist:
-            return Response(
-                {"detail": "job not found"}, status=status.HTTP_404_NOT_FOUND
-            )
+            return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
         return Response(
             MappingJobSerializer(_serialize_job(job)).data,
             status=status.HTTP_200_OK,
