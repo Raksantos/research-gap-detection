@@ -85,8 +85,13 @@ uv run python manage.py runserver
 Environment variables (all optional in dev):
 
 - `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`
+- `DJANGO_CORS_ALLOWED_ORIGINS` — comma-separated origins for the React dev server (defaults to `http://localhost:3000,http://127.0.0.1:3000`; requires `django-cors-headers`)
 - `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, `POSTGRES_PORT`
 - `OPENALEX_MAILTO` — email for OpenAlex polite pool
+
+## Frontend
+
+The UI lives in a sibling checkout: **`../research-gap-detection-front`** (absolute path on this machine: `/home/rodrigo/Documents/research-gap-detection-front`). Run Django on `127.0.0.1:8000`, then start Vite on port 3000; the frontend proxies `/api` to that origin. See the frontend README for `BACKEND_ORIGIN` and optional live OpenAPI codegen.
 
 ## Docker
 
