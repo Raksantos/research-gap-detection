@@ -32,6 +32,12 @@ mapping/       Research space mapping app (Etapa 2)
   management/commands/  embed_documents, cluster_documents, extract_entities,
                         build_cooccurrences, run_mapping
   tests/
+gaps/          Gap detection agent (Etapa 3)
+  services/    rarity (NPMI), phrase_extraction (regex), llm_client (Ollama),
+               pipeline orchestrator
+  tasks.py     Celery task wrapping the pipeline
+  views.py     DRF endpoints (run, jobs, gaps list, gap detail)
+  tests/
 ```
 
 ## Ingestion layer
@@ -66,6 +72,27 @@ The `MappingJob.document_filter` stores both the request filter (`source`, `limi
 - **Sync** — `uv run python manage.py run_mapping --sync` runs the pipeline in-process (handy for local debugging without Redis).
 - **Per-stage** — individual commands (`embed_documents`, `cluster_documents`, `extract_entities`, `build_cooccurrences`) for granular re-runs.
 
+## Gap detection layer (Etapa 3)
+
+The third module is the **Gap Detection Agent**. It consumes a successful `MappingJob` and produces a list of candidate research gaps, combining a rarity heuristic over the entity co-occurrence graph with LLM classification (Ollama) for implicit gap signals and natural-language summaries.
+
+**Pipeline stages (one `GapDetectionJob` per run):**
+
+1. **Rarity** — NPMI-inverted score over `CoOccurrence` edges; keeps pairs whose entities are individually popular but rarely co-occur (`method × task`, `method × dataset`).
+2. **Phrase extraction** — regex sweep over abstracts for `future_work`, `limitation`, `underexplored`, `remains_unclear` patterns.
+3. **LLM classification (Ollama, mandatory)** — every abstract is classified for implicit gap language; results cached in `LLMResponseCache` keyed by `sha256(model + prompt_version + payload)` so re-runs over the same corpus skip the network entirely. Failure to reach Ollama after 3 retries fails the job.
+4. **Merge & type** — for each rare pair, evidence rows are collected from regex hits plus LLM phrases on the support documents. Type is assigned by fixed priority: `future_work` > `limitation` > `underexplored`/`remains_unclear` > LLM-implicit-only > `rare_combination`.
+5. **LLM summary** — one summary call per surviving gap produces `summary` + `rationale`.
+
+**Ollama setup:**
+
+```bash
+docker compose up -d ollama
+docker compose exec ollama ollama pull llama3.2:3b
+```
+
+The model is **not** baked into the image — pull it once after the first `docker compose up`. Default model is `llama3.2:3b` (Q4, ~2 GB VRAM); override via `OLLAMA_MODEL`.
+
 ## API
 
 | Method | Path | Purpose |
@@ -78,9 +105,28 @@ The `MappingJob.document_filter` stores both the request filter (`source`, `limi
 | GET    | `/api/mapping/topics/`                    | Cluster list (optional `job_id`; defaults to latest success) |
 | GET    | `/api/mapping/entities/`                  | Global entity ranking (filter by `type`) |
 | GET    | `/api/mapping/cooccurrences/`             | Co-occurrence edges (optional `job_id`, `min_weight`) |
+| POST   | `/api/gaps/run/`                          | Create GapDetectionJob from a successful MappingJob (202) |
+| GET    | `/api/gaps/jobs/`                         | List GapDetectionJobs (filter by `status`, `mapping_job_id`) |
+| GET    | `/api/gaps/jobs/{id}/`                    | Full GapDetectionJob payload (status, stats, error) |
+| GET    | `/api/gaps/jobs/{id}/gaps/`               | Gaps for a job (sorted by rarity, filter by `type`) |
+| GET    | `/api/gaps/{id}/`                         | Single gap with full evidence rows |
 | GET    | `/api/docs/`                              | Swagger UI |
 | GET    | `/api/redoc/`                             | ReDoc |
 | GET    | `/api/schema/`                            | OpenAPI schema |
+
+### Gap detection request / response
+
+```bash
+curl -XPOST http://localhost:8000/api/gaps/run/ \
+  -H 'Content-Type: application/json' \
+  -d '{"mapping_job_id": 4, "max_gaps": 50}'
+```
+
+```json
+{ "job_id": 7, "status": "pending", "task_id": "..." }
+```
+
+Polling `/api/gaps/jobs/7/` returns the job with `status` transitioning `pending → running → success`. After success, `/api/gaps/jobs/7/gaps/` lists the candidate gaps and `/api/gaps/{id}/` returns the full evidence payload (title + DOI + quote per supporting document).
 
 ### Request body
 
@@ -125,6 +171,7 @@ Environment variables (all optional in dev):
 - `OPENALEX_MAILTO` — email for OpenAlex polite pool
 - `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` — default to `redis://localhost:6379/0`
 - `CELERY_TASK_ALWAYS_EAGER=1` — run tasks in-process (test harness / no-Redis dev)
+- `OLLAMA_BASE_URL` (default `http://ollama:11434`), `OLLAMA_MODEL` (default `llama3.2:3b`), `OLLAMA_TIMEOUT_SECONDS` (default `60`)
 
 ### Celery worker
 
@@ -145,7 +192,7 @@ The UI lives in a sibling checkout: **`../research-gap-detection-front`** (absol
 docker compose up --build
 ```
 
-Starts `app` (Gunicorn), `db` (Postgres 18), `redis` (7.4), and `worker` (Celery). All four are needed to exercise the async mapping pipeline end-to-end.
+Starts `app` (Gunicorn), `db` (Postgres 18), `redis` (7.4), `worker` (Celery), and `ollama` (LLM serving). All five are needed to exercise the gap-detection pipeline end-to-end; the mapping pipeline only needs the first four.
 
 ## Tests
 
@@ -153,14 +200,15 @@ Starts `app` (Gunicorn), `db` (Postgres 18), `redis` (7.4), and `worker` (Celery
 uv run python manage.py test                # full suite
 uv run python manage.py test ingestion      # ingestion only
 uv run python manage.py test mapping        # mapping only
+uv run python manage.py test gaps           # gaps only
 ```
 
-Mapping tests run with Celery in eager mode (no Redis required) and mock ML collaborators (embedder, clusterer) via fakes — the test suite exercises the full pipeline orchestrator, the Celery task, and all DRF endpoints without loading real models.
+Mapping and gap-detection tests run with Celery in eager mode (no Redis required) and mock the heavy collaborators — embedder/clusterer fakes for mapping, a `FakeOllamaClient` for gaps and `httpx.MockTransport` for the LLM client unit tests. Nothing in the suite needs Ollama or a real ML model loaded.
 
 ## Roadmap
 
-With ingestion and mapping in place, the next modules are:
+With ingestion, mapping, and gap detection in place, the next modules are:
 
-- Gap detection agent consuming `/api/mapping/jobs/{id}/summary/`
+- Feasibility assessment agent (Etapa 4) — datasets/benchmarks/frameworks lookups + LLM cost/complexity tiers per gap
 - Semantic deduplication on top of the existing dedup layers
 - Multi-agent orchestration for gap prioritization

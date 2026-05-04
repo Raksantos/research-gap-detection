@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "ingestion",
     "mapping",
+    "gaps",
 ]
 
 REST_FRAMEWORK = {
