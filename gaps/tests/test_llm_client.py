@@ -149,3 +149,70 @@ class SummarizeGapTests(TestCase):
         client.summarize_gap("X", "Y", [])  # could hash to same string without "kind"
         self.assertEqual(recorder.calls, 2)
         self.assertEqual(LLMResponseCache.objects.count(), 2)
+
+
+class ChatJsonTests(TestCase):
+    """Generic JSON-mode method used by feasibility estimators."""
+
+    def test_cache_miss_then_hit(self):
+        canned = {"tier": "low", "rationale": "cheap"}
+        recorder = _Recorder([_ok_response(canned)])
+        client = OllamaClient(transport=httpx.MockTransport(recorder))
+
+        first, cached = client.chat_json(
+            kind="feasibility-cost", system="sys", user="u"
+        )
+        self.assertFalse(cached)
+        self.assertEqual(first, canned)
+        self.assertEqual(recorder.calls, 1)
+        self.assertEqual(LLMResponseCache.objects.count(), 1)
+
+        second, cached = client.chat_json(
+            kind="feasibility-cost", system="sys", user="u"
+        )
+        self.assertTrue(cached)
+        self.assertEqual(second, canned)
+        self.assertEqual(recorder.calls, 1)
+
+    def test_force_refresh_bypasses_lookup_but_still_saves(self):
+        canned_a = {"tier": "low"}
+        canned_b = {"tier": "high"}
+        recorder = _Recorder([_ok_response(canned_a), _ok_response(canned_b)])
+        client = OllamaClient(transport=httpx.MockTransport(recorder))
+
+        client.chat_json(kind="feasibility-cost", system="sys", user="u")
+        # force_refresh=True must hit the network even though a cached entry
+        # exists for the same key, then overwrite the cache with the new value.
+        result, cached = client.chat_json(
+            kind="feasibility-cost", system="sys", user="u", force_refresh=True
+        )
+        self.assertFalse(cached)
+        self.assertEqual(result, canned_b)
+        self.assertEqual(recorder.calls, 2)
+        # Cache row count is unchanged — same key, value overwritten.
+        self.assertEqual(LLMResponseCache.objects.count(), 1)
+        entry = LLMResponseCache.objects.get()
+        self.assertEqual(entry.response, canned_b)
+
+    def test_distinct_kinds_have_separate_cache_keys(self):
+        canned = {"x": 1}
+        recorder = _Recorder(
+            [_ok_response(canned), _ok_response(canned)]
+        )
+        client = OllamaClient(transport=httpx.MockTransport(recorder))
+        client.chat_json(kind="feasibility-cost", system="sys", user="u")
+        client.chat_json(kind="feasibility-complexity", system="sys", user="u")
+        # Same system/user but different kind ⇒ different keys ⇒ second
+        # request hits the network.
+        self.assertEqual(recorder.calls, 2)
+        self.assertEqual(LLMResponseCache.objects.count(), 2)
+
+    def test_non_json_content_propagates(self):
+        recorder = _Recorder(
+            [httpx.Response(200, json={"message": {"content": "not-json"}})] * 3
+        )
+        client = OllamaClient(transport=httpx.MockTransport(recorder))
+        with self.assertRaises(ValueError):
+            client.chat_json(kind="feasibility-cost", system="sys", user="u")
+        # Failed call must not be cached.
+        self.assertEqual(LLMResponseCache.objects.count(), 0)

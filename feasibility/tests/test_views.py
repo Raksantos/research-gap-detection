@@ -101,3 +101,80 @@ class FeasibilityEndpointTests(TestCase):
             format="json",
         )
         self.assertEqual(resp.status_code, 404)
+
+    def test_rejects_non_success_gap_detection_job(self):
+        pending = GapDetectionJob.objects.create(
+            mapping_job=self.mapping,
+            status=GapDetectionJob.Status.PENDING,
+        )
+        resp = self.client.post(
+            reverse("feasibility-assess"),
+            {"gap_detection_job_id": pending.id},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("must be 'success'", resp.data["detail"])
+
+    def test_rejects_unknown_weight_key(self):
+        with patch("feasibility.views.build_ollama", return_value=FakeOllama()):
+            resp = self.client.post(
+                reverse("feasibility-assess"),
+                {
+                    "gap_detection_job_id": self.job.id,
+                    "weights": {"bogus": 0.5},
+                },
+                format="json",
+            )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("bogus", resp.data["detail"])
+
+    def test_rejects_all_zero_weights(self):
+        with patch("feasibility.views.build_ollama", return_value=FakeOllama()):
+            resp = self.client.post(
+                reverse("feasibility-assess"),
+                {
+                    "gap_detection_job_id": self.job.id,
+                    "weights": {
+                        "dataset": 0,
+                        "benchmark": 0,
+                        "framework": 0,
+                        "cost": 0,
+                        "complexity": 0,
+                    },
+                },
+                format="json",
+            )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("greater than zero", resp.data["detail"])
+
+    def test_force_refresh_is_accepted(self):
+        with patch("feasibility.views.build_ollama", return_value=FakeOllama()):
+            resp = self.client.post(
+                reverse("feasibility-assess"),
+                {
+                    "gap_detection_job_id": self.job.id,
+                    "force_refresh": True,
+                },
+                format="json",
+            )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["assessed_count"], 1)
+
+    def test_max_gaps_limits_assessed_count(self):
+        # Add a second gap; max_gaps=1 should keep only the higher rarity.
+        Gap.objects.create(
+            job=self.job,
+            type=Gap.Type.RARE_COMBINATION,
+            entity_a=self.bert,
+            rarity_score=0.3,
+            summary="Second gap",
+        )
+        with patch("feasibility.views.build_ollama", return_value=FakeOllama()):
+            resp = self.client.post(
+                reverse("feasibility-assess"),
+                {"gap_detection_job_id": self.job.id, "max_gaps": 1},
+                format="json",
+            )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["assessed_count"], 1)
+        self.assertEqual(resp.data["assessments"][0]["gap_id"], self.gap.id)

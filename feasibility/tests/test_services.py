@@ -6,7 +6,11 @@ from django.test import TestCase
 from feasibility.models import ExternalLookupCache
 from feasibility.services.benchmark_check import assess_benchmark_availability
 from feasibility.services.dataset_check import assess_dataset_availability
-from feasibility.services.external_clients import GitHubClient, HuggingFaceClient
+from feasibility.services.external_clients import (
+    ExternalLookupError,
+    GitHubClient,
+    HuggingFaceClient,
+)
 from feasibility.services.framework_check import assess_framework_availability
 from gaps.models import Gap, GapDetectionJob
 from mapping.models import Entity, MappingJob
@@ -72,6 +76,48 @@ class ExternalClientTests(TestCase):
         self.assertEqual(repos[0]["name"], "huggingface/transformers")
         self.assertEqual(repos[0]["stars"], 150000)
 
+    def test_huggingface_retry_exhausts_then_raises(self):
+        calls = 0
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            return httpx.Response(500, json={"error": "boom"})
+
+        client = HuggingFaceClient(transport=httpx.MockTransport(handler))
+        with self.assertRaises(ExternalLookupError):
+            client.search_datasets("squad")
+        self.assertEqual(calls, 3)
+        # Failed lookups must NOT be cached.
+        self.assertEqual(ExternalLookupCache.objects.count(), 0)
+
+    def test_github_retry_exhausts_then_raises(self):
+        calls = 0
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            return httpx.Response(503, json={"error": "boom"})
+
+        client = GitHubClient(transport=httpx.MockTransport(handler))
+        with self.assertRaises(ExternalLookupError):
+            client.search_repos("anything")
+        self.assertEqual(calls, 3)
+        self.assertEqual(ExternalLookupCache.objects.count(), 0)
+
+    def test_force_refresh_bypasses_cache(self):
+        calls = 0
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            return httpx.Response(200, json=[{"id": "squad"}])
+
+        client = HuggingFaceClient(transport=httpx.MockTransport(handler))
+        client.search_datasets("squad")
+        client.search_datasets("squad", force_refresh=True)
+        self.assertEqual(calls, 2)
+
 
 class HeuristicTests(_BaseGapFixture):
     def test_dataset_entity_scores_one(self):
@@ -122,3 +168,90 @@ class HeuristicTests(_BaseGapFixture):
         )
         self.assertEqual(partial_score, 0.5)
         self.assertTrue(partial_matches)
+
+    def test_benchmark_no_match_scores_zero(self):
+        unknown_dataset = _entity("UnknownDataset", Entity.Type.DATASET)
+        score, matches = assess_benchmark_availability(
+            self.gap(unknown_dataset, None)
+        )
+        self.assertEqual(score, 0.0)
+        self.assertEqual(matches, [])
+
+    def test_dataset_returns_low_when_hf_returns_no_hits(self):
+        method = _entity("ObscureMethod", Entity.Type.METHOD)
+        gap = self.gap(method, None)
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json=[])
+
+        score, matches, failed = assess_dataset_availability(
+            gap, HuggingFaceClient(transport=httpx.MockTransport(handler))
+        )
+        self.assertEqual(score, 0.2)
+        self.assertEqual(matches, [])
+        self.assertFalse(failed)
+
+    def test_dataset_degrades_gracefully_when_hf_fails(self):
+        method = _entity("ObscureMethod", Entity.Type.METHOD)
+        gap = self.gap(method, None)
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(503, json={"error": "boom"})
+
+        score, matches, failed = assess_dataset_availability(
+            gap, HuggingFaceClient(transport=httpx.MockTransport(handler))
+        )
+        self.assertEqual(score, 0.2)
+        self.assertEqual(matches, [])
+        self.assertTrue(failed)
+
+    def test_framework_falls_back_to_github(self):
+        method = _entity("ObscureMethod", Entity.Type.METHOD)
+        gap = self.gap(method, None)
+        payload = {
+            "items": [
+                {
+                    "full_name": "owner/repo",
+                    "html_url": "https://github.com/owner/repo",
+                    "stargazers_count": 250,
+                }
+            ]
+        }
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json=payload)
+
+        score, matches, failed = assess_framework_availability(
+            gap, GitHubClient(transport=httpx.MockTransport(handler))
+        )
+        self.assertAlmostEqual(score, 0.6)
+        self.assertEqual(matches[0]["name"], "owner/repo")
+        self.assertFalse(failed)
+
+    def test_framework_returns_low_when_github_returns_no_hits(self):
+        method = _entity("ObscureMethod", Entity.Type.METHOD)
+        gap = self.gap(method, None)
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"items": []})
+
+        score, matches, failed = assess_framework_availability(
+            gap, GitHubClient(transport=httpx.MockTransport(handler))
+        )
+        self.assertAlmostEqual(score, 0.1)
+        self.assertEqual(matches, [])
+        self.assertFalse(failed)
+
+    def test_framework_degrades_gracefully_when_github_fails(self):
+        method = _entity("ObscureMethod", Entity.Type.METHOD)
+        gap = self.gap(method, None)
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(503, json={"error": "boom"})
+
+        score, matches, failed = assess_framework_availability(
+            gap, GitHubClient(transport=httpx.MockTransport(handler))
+        )
+        self.assertAlmostEqual(score, 0.1)
+        self.assertEqual(matches, [])
+        self.assertTrue(failed)

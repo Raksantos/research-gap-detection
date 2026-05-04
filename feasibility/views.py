@@ -59,8 +59,22 @@ class RunFeasibilityAssessmentView(APIView):
         data = serializer.validated_data
 
         job_id = data["gap_detection_job_id"]
-        if not GapDetectionJob.objects.filter(pk=job_id).exists():
+        try:
+            detection_job = GapDetectionJob.objects.get(pk=job_id)
+        except GapDetectionJob.DoesNotExist:
             return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+
+        if detection_job.status != GapDetectionJob.Status.SUCCESS:
+            return Response(
+                {
+                    "detail": (
+                        f"gap detection job {job_id} is in status "
+                        f"{detection_job.status!r}; must be 'success' to "
+                        "run feasibility assessment"
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         try:
             weights = normalize_weights(data.get("weights"))
