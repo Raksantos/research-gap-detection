@@ -1,0 +1,15 @@
+KNOWN_BENCHMARKS = [
+    {"dataset": "SQuAD", "metric": "F1", "name": "SQuAD/F1"},
+    {"dataset": "SQuAD", "metric": "Exact Match", "name": "SQuAD/Exact Match"},
+    {"dataset": "GLUE", "metric": "Accuracy", "name": "GLUE/accuracy"},
+    {"dataset": "SuperGLUE", "metric": "Accuracy", "name": "SuperGLUE/accuracy"},
+    {"dataset": "HumanEval", "metric": "pass@1", "name": "HumanEval/pass@1"},
+    {"dataset": "MBPP", "metric": "pass@1", "name": "MBPP/pass@1"},
+    {"dataset": "ImageNet", "metric": "Top-k Accuracy", "name": "ImageNet/top-k"},
+    {"dataset": "CIFAR-10", "metric": "Accuracy", "name": "CIFAR-10/accuracy"},
+    {"dataset": "COCO", "metric": "mAP", "name": "COCO/mAP"},
+    {"dataset": "WMT", "metric": "BLEU", "name": "WMT/BLEU"},
+    {"dataset": "CNN/DailyMail", "metric": "ROUGE", "name": "CNN-DM/ROUGE"},
+    {"dataset": "LibriSpeech", "metric": "WER", "name": "LibriSpeech/WER"},
+    {"dataset": "CoNLL-2003", "metric": "F1", "name": "CoNLL-2003/F1"},
+]

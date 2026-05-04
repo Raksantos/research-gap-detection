@@ -3,6 +3,7 @@ from __future__ import annotations
 from mapping.models import Entity
 
 EntityDict = dict[str, list[str]]
+FrameworkDict = dict[str, list[dict[str, str]]]
 
 
 METHODS: EntityDict = {
@@ -160,4 +161,77 @@ DEFAULT_DICTIONARIES: dict[str, EntityDict] = {
     Entity.Type.DATASET: DATASETS,
     Entity.Type.TASK: TASKS,
     Entity.Type.METRIC: METRICS,
+}
+
+FRAMEWORKS_BY_METHOD: FrameworkDict = {
+    "Transformer": [
+        {"name": "Transformers", "url": "https://github.com/huggingface/transformers"},
+        {"name": "PyTorch", "url": "https://github.com/pytorch/pytorch"},
+    ],
+    "BERT": [
+        {"name": "Transformers", "url": "https://github.com/huggingface/transformers"}
+    ],
+    "RoBERTa": [
+        {"name": "Transformers", "url": "https://github.com/huggingface/transformers"}
+    ],
+    "GPT": [
+        {"name": "Transformers", "url": "https://github.com/huggingface/transformers"}
+    ],
+    "T5": [
+        {"name": "Transformers", "url": "https://github.com/huggingface/transformers"}
+    ],
+    "BART": [
+        {"name": "Transformers", "url": "https://github.com/huggingface/transformers"}
+    ],
+    "Llama": [
+        {"name": "llama.cpp", "url": "https://github.com/ggerganov/llama.cpp"},
+        {"name": "Transformers", "url": "https://github.com/huggingface/transformers"},
+    ],
+    "Mistral": [
+        {"name": "Transformers", "url": "https://github.com/huggingface/transformers"}
+    ],
+    "CNN": [
+        {"name": "torchvision", "url": "https://github.com/pytorch/vision"}
+    ],
+    "ResNet": [
+        {"name": "torchvision", "url": "https://github.com/pytorch/vision"}
+    ],
+    "U-Net": [
+        {"name": "MONAI", "url": "https://github.com/Project-MONAI/MONAI"}
+    ],
+    "Graph Neural Network": [
+        {"name": "PyG", "url": "https://github.com/pyg-team/pytorch_geometric"},
+        {"name": "DGL", "url": "https://github.com/dmlc/dgl"},
+    ],
+    "GCN": [
+        {"name": "PyG", "url": "https://github.com/pyg-team/pytorch_geometric"}
+    ],
+    "GAT": [
+        {"name": "PyG", "url": "https://github.com/pyg-team/pytorch_geometric"}
+    ],
+    "XGBoost": [
+        {"name": "XGBoost", "url": "https://github.com/dmlc/xgboost"}
+    ],
+    "LightGBM": [
+        {"name": "LightGBM", "url": "https://github.com/microsoft/LightGBM"}
+    ],
+    "PPO": [
+        {"name": "Stable-Baselines3", "url": "https://github.com/DLR-RM/stable-baselines3"}
+    ],
+    "DQN": [
+        {"name": "Stable-Baselines3", "url": "https://github.com/DLR-RM/stable-baselines3"}
+    ],
+    "Diffusion Model": [
+        {"name": "Diffusers", "url": "https://github.com/huggingface/diffusers"}
+    ],
+    "Stable Diffusion": [
+        {"name": "Diffusers", "url": "https://github.com/huggingface/diffusers"}
+    ],
+    "LoRA": [
+        {"name": "PEFT", "url": "https://github.com/huggingface/peft"}
+    ],
+    "RAG": [
+        {"name": "LlamaIndex", "url": "https://github.com/run-llama/llama_index"},
+        {"name": "LangChain", "url": "https://github.com/langchain-ai/langchain"},
+    ],
 }

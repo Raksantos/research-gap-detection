@@ -104,6 +104,29 @@ class OllamaClient:
             },
         )
 
+    def chat_json(
+        self,
+        *,
+        kind: str,
+        system: str,
+        user: str,
+        force_refresh: bool = False,
+    ) -> tuple[dict[str, Any], bool]:
+        """Run a JSON-mode chat prompt with the same cache contract.
+
+        Returns ``(parsed_response, cached)``. The feasibility pipeline uses
+        this for prompts that are not abstract classification or gap summaries.
+        """
+        payload = f"{system}\n\n{user}"
+        key = self._cache_key(kind, payload)
+        if not force_refresh:
+            cached = self._get_cached(key)
+            if cached is not None:
+                return cached, True
+        parsed = self._chat(system, user)
+        self._save_cache(key, parsed)
+        return parsed, False
+
     @retry(
         stop=stop_after_attempt(3),
         wait=wait_exponential(multiplier=1, min=1, max=8),

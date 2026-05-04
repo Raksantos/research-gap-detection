@@ -38,6 +38,11 @@ gaps/          Gap detection agent (Etapa 3)
   tasks.py     Celery task wrapping the pipeline
   views.py     DRF endpoints (run, jobs, gaps list, gap detail)
   tests/
+feasibility/   Feasibility assessment agent (Etapa 4)
+  services/    external API clients, heuristics, LLM tier estimators,
+               pipeline orchestrator
+  views.py     DRF endpoints (sync assess, list, detail)
+  tests/
 ```
 
 ## Ingestion layer
@@ -93,6 +98,26 @@ docker compose exec ollama ollama pull llama3.2:3b
 
 The model is **not** baked into the image — pull it once after the first `docker compose up`. Default model is `llama3.2:3b` (Q4, ~2 GB VRAM); override via `OLLAMA_MODEL`.
 
+## Feasibility assessment layer (Etapa 4)
+
+The fourth module consumes a successful `GapDetectionJob` and writes one `FeasibilityAssessment` per `Gap`. It combines deterministic evidence checks with mandatory LLM classification:
+
+1. **Dataset availability** — direct dataset entities score highest; otherwise Hugging Face dataset search is used and cached in `ExternalLookupCache`.
+2. **Benchmark availability** — curated dataset/metric pairs such as `SQuAD/F1`, `GLUE/accuracy`, `HumanEval/pass@1`.
+3. **Framework availability** — curated method/framework mapping first, then cached GitHub repository search.
+4. **Cost and complexity tiers** — Ollama classifies each as `low`, `med`, or `high`; tiers map to feasibility scores.
+5. **Justification** — Ollama generates the final paragraph from all sub-scores and matched evidence.
+
+The endpoint is synchronous by design:
+
+```bash
+curl -XPOST http://localhost:8000/api/feasibility/assess/ \
+  -H 'Content-Type: application/json' \
+  -d '{"gap_detection_job_id": 7, "max_gaps": 50}'
+```
+
+Use `force_refresh: true` to bypass LLM and external caches. External API failures degrade gracefully; Ollama failures fail the request. Optional `GITHUB_TOKEN` raises GitHub Search rate limits, and `HUGGINGFACE_TOKEN` is available for private datasets.
+
 ## API
 
 | Method | Path | Purpose |
@@ -110,6 +135,9 @@ The model is **not** baked into the image — pull it once after the first `dock
 | GET    | `/api/gaps/jobs/{id}/`                    | Full GapDetectionJob payload (status, stats, error) |
 | GET    | `/api/gaps/jobs/{id}/gaps/`               | Gaps for a job (sorted by rarity, filter by `type`) |
 | GET    | `/api/gaps/{id}/`                         | Single gap with full evidence rows |
+| POST   | `/api/feasibility/assess/`                | Run sync feasibility assessment for a GapDetectionJob |
+| GET    | `/api/feasibility/`                       | List assessments (filter by `gap_detection_job_id`, tiers) |
+| GET    | `/api/feasibility/{gap_id}/`              | Single assessment for one gap |
 | GET    | `/api/docs/`                              | Swagger UI |
 | GET    | `/api/redoc/`                             | ReDoc |
 | GET    | `/api/schema/`                            | OpenAPI schema |
@@ -172,6 +200,9 @@ Environment variables (all optional in dev):
 - `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` — default to `redis://localhost:6379/0`
 - `CELERY_TASK_ALWAYS_EAGER=1` — run tasks in-process (test harness / no-Redis dev)
 - `OLLAMA_BASE_URL` (default `http://ollama:11434`), `OLLAMA_MODEL` (default `llama3.2:3b`), `OLLAMA_TIMEOUT_SECONDS` (default `60`)
+- `GITHUB_TOKEN` — optional token for GitHub repository search rate limits
+- `HUGGINGFACE_TOKEN` — optional Hugging Face token for private dataset lookups
+- `FEASIBILITY_LLM_MODEL`, `FEASIBILITY_PROMPT_VERSION` — optional feasibility-specific LLM overrides
 
 ### Celery worker
 
@@ -201,14 +232,14 @@ uv run python manage.py test                # full suite
 uv run python manage.py test ingestion      # ingestion only
 uv run python manage.py test mapping        # mapping only
 uv run python manage.py test gaps           # gaps only
+uv run python manage.py test feasibility    # feasibility only
 ```
 
-Mapping and gap-detection tests run with Celery in eager mode (no Redis required) and mock the heavy collaborators — embedder/clusterer fakes for mapping, a `FakeOllamaClient` for gaps and `httpx.MockTransport` for the LLM client unit tests. Nothing in the suite needs Ollama or a real ML model loaded.
+Mapping, gap-detection, and feasibility tests mock the heavy collaborators — embedder/clusterer fakes for mapping, fake Ollama clients for LLM calls, and `httpx.MockTransport` for HTTP clients. Nothing in the suite needs Ollama, GitHub, Hugging Face, or a real ML model loaded.
 
 ## Roadmap
 
-With ingestion, mapping, and gap detection in place, the next modules are:
+With ingestion, mapping, gap detection, and feasibility assessment in place, the next modules are:
 
-- Feasibility assessment agent (Etapa 4) — datasets/benchmarks/frameworks lookups + LLM cost/complexity tiers per gap
 - Semantic deduplication on top of the existing dedup layers
 - Multi-agent orchestration for gap prioritization
