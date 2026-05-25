@@ -19,6 +19,7 @@ dependencies = [
     "tenacity>=9.1.4",
     "celery>=5.6.3",
     "redis>=7.4.0",
+    "djangorestframework-simplejwt>=5.5.1",
 ]
 
 [dependency-groups]

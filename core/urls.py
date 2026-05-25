@@ -10,6 +10,7 @@ BASE_URL = 'api/'  # Base URL for all API endpoints
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path(f"{BASE_URL}auth/", include("accounts.urls")),
     path(f"{BASE_URL}ingest/", include("ingestion.urls")),
     path(f"{BASE_URL}mapping/", include("mapping.urls")),
     path(f"{BASE_URL}gaps/", include("gaps.urls")),
