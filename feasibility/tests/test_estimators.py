@@ -10,6 +10,7 @@ from feasibility.services.llm_justifier import justify_assessment
 from gaps.models import Gap, GapDetectionJob
 from gaps.services.llm_client import OllamaClient
 from mapping.models import Entity, MappingJob
+from projects.testing import make_project
 
 
 class _ScriptedOllama(OllamaClient):
@@ -47,9 +48,14 @@ class _ScriptedOllama(OllamaClient):
 
 class _GapFixture(TestCase):
     def setUp(self):
-        self.mapping = MappingJob.objects.create(status=MappingJob.Status.SUCCESS)
+        self.project = make_project()
+        self.mapping = MappingJob.objects.create(
+            project=self.project, status=MappingJob.Status.SUCCESS
+        )
         self.detection_job = GapDetectionJob.objects.create(
-            mapping_job=self.mapping, status=GapDetectionJob.Status.SUCCESS
+            project=self.project,
+            mapping_job=self.mapping,
+            status=GapDetectionJob.Status.SUCCESS,
         )
         self.bert = Entity.objects.create(
             type=Entity.Type.METHOD, name="BERT", normalized_name="bert"
@@ -194,9 +200,7 @@ class JustifierTests(_GapFixture):
         self.assertEqual(ollama.calls, [("feasibility-justification", True)])
 
     def test_missing_justification_field_falls_back_to_empty(self):
-        ollama = _ScriptedOllama(
-            responses_by_kind={"feasibility-justification": {}}
-        )
+        ollama = _ScriptedOllama(responses_by_kind={"feasibility-justification": {}})
         result = justify_assessment(
             self.gap,
             ollama,

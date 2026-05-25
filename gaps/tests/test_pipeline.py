@@ -14,6 +14,7 @@ from gaps.services.pipeline import run_gap_detection_pipeline
 from ingestion.models import Document
 from mapping.models import DocumentEntity, Entity, MappingJob
 from mapping.services.graph import build_cooccurrences
+from projects.testing import make_project
 
 
 PT = GapEvidence.PhraseType
@@ -46,7 +47,9 @@ class FakeOllamaClient(OllamaClient):
         self.base_url = base_url
         self.timeout_seconds = 0.0
         self.prompt_version = "test"
-        self._classify_fn = classify_fn or (lambda title, abstract: _empty_classification())
+        self._classify_fn = classify_fn or (
+            lambda title, abstract: _empty_classification()
+        )
         self._summary = summary or GapSummary(
             summary="auto-summary",
             rationale="auto-rationale",
@@ -84,9 +87,7 @@ def _doc(i: int, abstract: str = "") -> Document:
 
 
 def _entity(name: str, type_: str = Entity.Type.METHOD) -> Entity:
-    return Entity.objects.create(
-        type=type_, name=name, normalized_name=name.lower()
-    )
+    return Entity.objects.create(type=type_, name=name, normalized_name=name.lower())
 
 
 class _BaseRarePairFixture(TestCase):
@@ -97,6 +98,7 @@ class _BaseRarePairFixture(TestCase):
     SUPPORT_DOC_ABSTRACT = "Default abstract."
 
     def setUp(self):
+        self.project = make_project()
         self.bert = _entity("BERT", Entity.Type.METHOD)
         self.gpt = _entity("GPT", Entity.Type.METHOD)
         self.ner = _entity("NER", Entity.Type.TASK)
@@ -104,9 +106,7 @@ class _BaseRarePairFixture(TestCase):
 
         self.docs: list[Document] = []
         for i in range(8):
-            self.docs.append(
-                _doc(i, abstract=self._abstract_for(i))
-            )
+            self.docs.append(_doc(i, abstract=self._abstract_for(i)))
 
         # 0..3: bert+qa
         for i in range(4):
@@ -121,12 +121,10 @@ class _BaseRarePairFixture(TestCase):
             DocumentEntity.objects.create(document=self.docs[i], entity=self.ner)
 
         self.mapping_job = MappingJob.objects.create(
-            status=MappingJob.Status.SUCCESS
+            project=self.project, status=MappingJob.Status.SUCCESS
         )
         build_cooccurrences(self.mapping_job, self.docs)
-        self.mapping_job.document_filter = {
-            "document_ids": [d.id for d in self.docs]
-        }
+        self.mapping_job.document_filter = {"document_ids": [d.id for d in self.docs]}
         self.mapping_job.save(update_fields=["document_filter"])
 
     def _abstract_for(self, i: int) -> str:
@@ -134,7 +132,9 @@ class _BaseRarePairFixture(TestCase):
         return self.SUPPORT_DOC_ABSTRACT
 
     def _new_job(self) -> GapDetectionJob:
-        return GapDetectionJob.objects.create(mapping_job=self.mapping_job)
+        return GapDetectionJob.objects.create(
+            project=self.mapping_job.project, mapping_job=self.mapping_job
+        )
 
 
 class HappyPathTests(_BaseRarePairFixture):
@@ -249,10 +249,13 @@ class TypePriorityTests(_BaseRarePairFixture):
 class FailureTests(_BaseRarePairFixture):
     def test_marks_job_failed_when_mapping_job_has_no_documents(self):
         empty_mapping = MappingJob.objects.create(
+            project=self.project,
             status=MappingJob.Status.SUCCESS,
             document_filter={"document_ids": []},
         )
-        job = GapDetectionJob.objects.create(mapping_job=empty_mapping)
+        job = GapDetectionJob.objects.create(
+            project=self.project, mapping_job=empty_mapping
+        )
         with self.assertRaises(ValueError):
             run_gap_detection_pipeline(job, empty_mapping, FakeOllamaClient())
         job.refresh_from_db()
@@ -279,9 +282,7 @@ class MaxGapsTests(_BaseRarePairFixture):
     def test_max_gaps_limits_creation(self):
         ollama = FakeOllamaClient()
         job = self._new_job()
-        run_gap_detection_pipeline(
-            job, self.mapping_job, ollama, max_gaps=0
-        )
+        run_gap_detection_pipeline(job, self.mapping_job, ollama, max_gaps=0)
         self.assertEqual(Gap.objects.filter(job=job).count(), 0)
         job.refresh_from_db()
         self.assertEqual(job.stats["gaps_created"], 0)

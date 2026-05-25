@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-from django.test import TestCase, override_settings
+from django.test import override_settings
 
 from gaps.models import Gap, GapDetectionJob
 from gaps.tasks import run_gap_detection_job
@@ -14,10 +14,10 @@ class RunGapDetectionJobTaskTests(_BaseRarePairFixture):
     SUPPORT_DOC_ABSTRACT = "We leave BERT for NER for future work."
 
     def test_task_runs_pipeline_and_returns_stats(self):
-        job = GapDetectionJob.objects.create(mapping_job=self.mapping_job)
-        with patch(
-            "gaps.tasks._build_ollama", return_value=FakeOllamaClient()
-        ):
+        job = GapDetectionJob.objects.create(
+            project=self.mapping_job.project, mapping_job=self.mapping_job
+        )
+        with patch("gaps.tasks._build_ollama", return_value=FakeOllamaClient()):
             result = run_gap_detection_job.delay(job.id).get()
 
         self.assertEqual(result["status"], "success")
@@ -32,10 +32,13 @@ class RunGapDetectionJobTaskTests(_BaseRarePairFixture):
         from mapping.models import MappingJob
 
         empty_mapping = MappingJob.objects.create(
+            project=self.project,
             status=MappingJob.Status.SUCCESS,
             document_filter={"document_ids": []},
         )
-        job = GapDetectionJob.objects.create(mapping_job=empty_mapping)
+        job = GapDetectionJob.objects.create(
+            project=self.project, mapping_job=empty_mapping
+        )
         with (
             patch("gaps.tasks._build_ollama", return_value=FakeOllamaClient()),
             self.assertRaises(ValueError),

@@ -14,6 +14,16 @@ class Document(models.Model):
     sources = models.JSONField(default=list, blank=True)
     raw = models.JSONField(null=True, blank=True)
 
+    # Corpus membership: a Document stays global and deduplicated, but is
+    # associated to one or more projects through ProjectDocument. The corpus of
+    # project X is Document.objects.filter(projects=X).
+    projects = models.ManyToManyField(
+        "projects.Project",
+        through="ProjectDocument",
+        related_name="documents",
+        blank=True,
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -54,3 +64,39 @@ class IngestionJob(models.Model):
 
     def __str__(self) -> str:
         return f"Job({self.id}, {self.status}, {self.query[:40]!r})"
+
+
+class ProjectDocument(models.Model):
+    """Through-model linking a Document into a project's corpus."""
+
+    project = models.ForeignKey(
+        "projects.Project",
+        on_delete=models.CASCADE,
+        related_name="document_links",
+    )
+    document = models.ForeignKey(
+        Document, on_delete=models.CASCADE, related_name="project_links"
+    )
+    added_at = models.DateTimeField(auto_now_add=True)
+    # Which ingestion run pulled the document in. Nullable: search currently
+    # persists synchronously without an IngestionJob, and a document may be
+    # added to a project by other means later.
+    added_via_job = models.ForeignKey(
+        IngestionJob,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="added_documents",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project", "document"],
+                name="uniq_project_document",
+            ),
+        ]
+        indexes = [models.Index(fields=["project"])]
+
+    def __str__(self) -> str:
+        return f"ProjectDocument(project={self.project_id}, doc={self.document_id})"

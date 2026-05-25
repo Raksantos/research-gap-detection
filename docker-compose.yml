@@ -55,11 +55,14 @@ services:
       - "5432:5432"
     volumes:
       - ./data:/data/c1:ro
+      - pgdata:/var/lib/postgresql/data
     environment:
+      - POSTGRES_DB=research_gap
+      - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "postgres"]
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "research_gap"]
       interval: 5s
       timeout: 2s
       retries: 5
@@ -78,3 +81,4 @@ services:
 volumes:
   data:
   ollama_models:
+  pgdata:

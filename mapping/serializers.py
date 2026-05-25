@@ -50,6 +50,7 @@ class CoOccurrencesResponseSerializer(serializers.Serializer):
 
 
 class RunMappingRequestSerializer(serializers.Serializer):
+    project_id = serializers.IntegerField(min_value=1)
     source = serializers.CharField(required=False, allow_blank=False)
     limit = serializers.IntegerField(required=False, min_value=1)
     model = serializers.CharField(required=False, allow_blank=False)

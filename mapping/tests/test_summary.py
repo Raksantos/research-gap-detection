@@ -13,6 +13,7 @@ from mapping.models import (
     Entity,
     MappingJob,
 )
+from projects.testing import make_project
 
 
 def _doc(i: int) -> Document:
@@ -22,23 +23,25 @@ def _doc(i: int) -> Document:
 
 
 def _entity(type_: str, name: str) -> Entity:
-    return Entity.objects.create(
-        type=type_, name=name, normalized_name=name.lower()
-    )
+    return Entity.objects.create(type=type_, name=name, normalized_name=name.lower())
 
 
 class MappingJobSummaryTests(TestCase):
     def setUp(self):
         self.client = APIClient()
-        self.job = MappingJob.objects.create(status=MappingJob.Status.SUCCESS)
-        self.other_job = MappingJob.objects.create(status=MappingJob.Status.SUCCESS)
+        self.project = make_project()
+        self.client.force_authenticate(user=self.project.owner)
+        self.job = MappingJob.objects.create(
+            project=self.project, status=MappingJob.Status.SUCCESS
+        )
+        self.other_job = MappingJob.objects.create(
+            project=self.project, status=MappingJob.Status.SUCCESS
+        )
 
         self.in_docs = [_doc(i) for i in range(3)]
         self.out_doc = _doc(99)
 
-        self.job.document_filter = {
-            "document_ids": [d.id for d in self.in_docs]
-        }
+        self.job.document_filter = {"document_ids": [d.id for d in self.in_docs]}
         self.job.stats = {"documents": 3, "clusters": 2}
         self.job.save(update_fields=["document_filter", "stats"])
 
@@ -81,9 +84,7 @@ class MappingJobSummaryTests(TestCase):
         )
 
     def test_returns_summary_payload(self):
-        resp = self.client.get(
-            reverse("mapping-job-summary", args=[self.job.id])
-        )
+        resp = self.client.get(reverse("mapping-job-summary", args=[self.job.id]))
         self.assertEqual(resp.status_code, 200)
         data = resp.data
 
@@ -133,7 +134,9 @@ class MappingJobSummaryTests(TestCase):
 
     def test_job_without_document_filter_returns_empty_entity_rankings(self):
         empty = MappingJob.objects.create(
-            status=MappingJob.Status.SUCCESS, document_filter={}
+            project=self.project,
+            status=MappingJob.Status.SUCCESS,
+            document_filter={},
         )
         resp = self.client.get(reverse("mapping-job-summary", args=[empty.id]))
         self.assertEqual(resp.status_code, 200)

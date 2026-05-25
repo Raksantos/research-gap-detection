@@ -6,6 +6,7 @@ from ingestion.services import DEFAULT_LIMIT, DEFAULT_SOURCES, MAX_LIMIT
 
 
 class SearchRequestSerializer(serializers.Serializer):
+    project_id = serializers.IntegerField(min_value=1)
     query = serializers.CharField(min_length=1, max_length=500)
     sources = serializers.ListField(
         child=serializers.ChoiceField(choices=DEFAULT_SOURCES),

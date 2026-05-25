@@ -17,6 +17,7 @@ from gaps.serializers import (
 )
 from gaps.tasks import run_gap_detection_job
 from mapping.models import MappingJob
+from projects.scoping import require_owned_project
 
 
 DEFAULT_JOB_LIMIT = 50
@@ -27,6 +28,11 @@ MAX_GAPS_LIMIT = 500
 JOB_NOT_FOUND = {"detail": "job not found"}
 GAP_NOT_FOUND = {"detail": "gap not found"}
 MAPPING_JOB_NOT_FOUND = {"detail": "mapping job not found"}
+
+
+def _owned_jobs(request: Request):
+    """GapDetectionJobs whose project belongs to the requesting user."""
+    return GapDetectionJob.objects.filter(project__owner=request.user)
 
 
 def _serialize_job(job: GapDetectionJob) -> dict:
@@ -107,11 +113,11 @@ class RunGapDetectionView(APIView):
         data = serializer.validated_data
 
         try:
-            mapping_job = MappingJob.objects.get(pk=data["mapping_job_id"])
-        except MappingJob.DoesNotExist:
-            return Response(
-                MAPPING_JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND
+            mapping_job = MappingJob.objects.filter(project__owner=request.user).get(
+                pk=data["mapping_job_id"]
             )
+        except MappingJob.DoesNotExist:
+            return Response(MAPPING_JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
 
         if mapping_job.status != MappingJob.Status.SUCCESS:
             return Response(
@@ -134,6 +140,7 @@ class RunGapDetectionView(APIView):
             config["llm_model"] = data["llm_model"]
 
         job = GapDetectionJob.objects.create(
+            project=mapping_job.project,
             mapping_job=mapping_job,
             status=GapDetectionJob.Status.PENDING,
             config=config,
@@ -163,8 +170,9 @@ class RunGapDetectionView(APIView):
 class GapDetectionJobsView(APIView):
     @extend_schema(
         operation_id="gaps_jobs_list",
-        description="List gap-detection jobs (most recent first).",
+        description="List gap-detection jobs for a project (most recent first).",
         parameters=[
+            OpenApiParameter(name="project_id", required=True, type=int),
             OpenApiParameter(name="limit", required=False, type=int),
             OpenApiParameter(name="mapping_job_id", required=False, type=int),
             OpenApiParameter(
@@ -177,6 +185,8 @@ class GapDetectionJobsView(APIView):
         responses=GapDetectionJobListSerializer,
     )
     def get(self, request: Request) -> Response:
+        project = require_owned_project(request)
+
         try:
             limit = int(request.query_params.get("limit", DEFAULT_JOB_LIMIT))
         except ValueError:
@@ -186,7 +196,7 @@ class GapDetectionJobsView(APIView):
             )
         limit = max(1, min(limit, MAX_JOB_LIMIT))
 
-        qs = GapDetectionJob.objects.all().order_by("-created_at", "-id")
+        qs = _owned_jobs(request).filter(project=project).order_by("-created_at", "-id")
 
         status_filter = request.query_params.get("status")
         if status_filter is not None:
@@ -224,7 +234,7 @@ class GapDetectionJobDetailView(APIView):
     )
     def get(self, request: Request, job_id: int) -> Response:
         try:
-            job = GapDetectionJob.objects.get(pk=job_id)
+            job = _owned_jobs(request).get(pk=job_id)
         except GapDetectionJob.DoesNotExist:
             return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
         return Response(
@@ -254,7 +264,7 @@ class GapDetectionJobGapsView(APIView):
     )
     def get(self, request: Request, job_id: int) -> Response:
         try:
-            job = GapDetectionJob.objects.get(pk=job_id)
+            job = _owned_jobs(request).get(pk=job_id)
         except GapDetectionJob.DoesNotExist:
             return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
 
@@ -283,9 +293,7 @@ class GapDetectionJobGapsView(APIView):
 
         gaps = [_serialize_gap_list_item(g) for g in qs[:limit]]
         payload = {"job_id": job.id, "total": qs.count(), "gaps": gaps}
-        return Response(
-            GapsResponseSerializer(payload).data, status=status.HTTP_200_OK
-        )
+        return Response(GapsResponseSerializer(payload).data, status=status.HTTP_200_OK)
 
 
 @extend_schema(tags=["Gaps"])
@@ -297,9 +305,11 @@ class GapDetailView(APIView):
     )
     def get(self, request: Request, gap_id: int) -> Response:
         try:
-            gap = Gap.objects.select_related(
-                "entity_a", "entity_b", "job"
-            ).get(pk=gap_id)
+            gap = (
+                Gap.objects.filter(job__project__owner=request.user)
+                .select_related("entity_a", "entity_b", "job")
+                .get(pk=gap_id)
+            )
         except Gap.DoesNotExist:
             return Response(GAP_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
         return Response(

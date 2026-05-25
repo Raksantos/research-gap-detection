@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from django.db.models import Count
+from django.db.models import Count, F, Q
 
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from mapping.models import Cluster, CoOccurrence, Entity, MappingJob
+from projects.scoping import get_owned_project, require_owned_project
 from mapping.serializers import (
     CoOccurrencesResponseSerializer,
     EntitiesResponseSerializer,
@@ -34,6 +35,11 @@ DEFAULT_SUMMARY_COOC_LIMIT = 30
 JOB_NOT_FOUND = {"detail": "job not found"}
 
 
+def _owned_jobs(request: Request):
+    """MappingJobs whose project belongs to the requesting user."""
+    return MappingJob.objects.filter(project__owner=request.user)
+
+
 def _serialize_job(job: MappingJob) -> dict:
     return {
         "id": job.id,
@@ -55,21 +61,25 @@ class TopicsView(APIView):
             "If `job_id` is omitted, returns topics of the latest successful job."
         ),
         parameters=[
+            OpenApiParameter(name="project_id", required=True, type=int),
             OpenApiParameter(name="job_id", required=False, type=int),
         ],
         responses=TopicsResponseSerializer,
     )
     def get(self, request: Request) -> Response:
+        project = require_owned_project(request)
+
         job_id = request.query_params.get("job_id")
         if job_id is not None:
             try:
-                job = MappingJob.objects.get(pk=int(job_id))
-            except (MappingJob.DoesNotExist, ValueError):
+                job = _owned_jobs(request).get(pk=int(job_id), project=project)
+            except MappingJob.DoesNotExist, ValueError:
                 return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
         else:
             job = (
-                MappingJob.objects.filter(status=MappingJob.Status.SUCCESS)
-                .order_by("-finished_at")
+                _owned_jobs(request)
+                .filter(project=project, status=MappingJob.Status.SUCCESS)
+                .order_by(F("finished_at").desc(nulls_last=True), "-id")
                 .first()
             )
             if job is None:
@@ -107,6 +117,7 @@ class EntitiesView(APIView):
             "number of documents that mention them."
         ),
         parameters=[
+            OpenApiParameter(name="project_id", required=True, type=int),
             OpenApiParameter(
                 name="type",
                 required=False,
@@ -118,6 +129,8 @@ class EntitiesView(APIView):
         responses=EntitiesResponseSerializer,
     )
     def get(self, request: Request) -> Response:
+        project = require_owned_project(request)
+
         entity_type = request.query_params.get("type")
         if entity_type is not None and entity_type not in {
             c.value for c in Entity.Type
@@ -136,11 +149,17 @@ class EntitiesView(APIView):
             )
         limit = max(1, min(limit, MAX_ENTITY_LIMIT))
 
-        qs = Entity.objects.all()
+        # Rank entities by how many of the project's documents mention them.
+        in_corpus = Q(documents__projects=project)
+        qs = Entity.objects.filter(in_corpus)
         if entity_type:
             qs = qs.filter(type=entity_type)
-        qs = qs.annotate(document_count=Count("documents")).order_by(
-            "-document_count", "normalized_name"
+        qs = (
+            qs.annotate(
+                document_count=Count("documents", filter=in_corpus, distinct=True)
+            )
+            .filter(document_count__gt=0)
+            .order_by("-document_count", "normalized_name")
         )
 
         entities = [
@@ -172,6 +191,7 @@ class CoOccurrencesView(APIView):
             "If `job_id` is omitted, returns edges of the latest successful job."
         ),
         parameters=[
+            OpenApiParameter(name="project_id", required=True, type=int),
             OpenApiParameter(name="job_id", required=False, type=int),
             OpenApiParameter(name="min_weight", required=False, type=int),
             OpenApiParameter(name="limit", required=False, type=int),
@@ -179,18 +199,23 @@ class CoOccurrencesView(APIView):
         responses=CoOccurrencesResponseSerializer,
     )
     def get(self, request: Request) -> Response:
+        project = require_owned_project(request)
+
         job_id = request.query_params.get("job_id")
         if job_id is not None:
             try:
-                job = MappingJob.objects.get(pk=int(job_id))
-            except (MappingJob.DoesNotExist, ValueError):
+                job = _owned_jobs(request).get(pk=int(job_id), project=project)
+            except MappingJob.DoesNotExist, ValueError:
                 return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
         else:
             job = (
-                MappingJob.objects.filter(
-                    status=MappingJob.Status.SUCCESS, cooccurrences__isnull=False
+                _owned_jobs(request)
+                .filter(
+                    project=project,
+                    status=MappingJob.Status.SUCCESS,
+                    cooccurrences__isnull=False,
                 )
-                .order_by("-finished_at")
+                .order_by(F("finished_at").desc(nulls_last=True), "-id")
                 .distinct()
                 .first()
             )
@@ -256,7 +281,10 @@ class RunMappingView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
+        project = get_owned_project(request, data["project_id"])
+
         job = MappingJob.objects.create(
+            project=project,
             status=MappingJob.Status.PENDING,
             document_filter={
                 "source": data.get("source"),
@@ -287,8 +315,9 @@ class RunMappingView(APIView):
 class MappingJobsView(APIView):
     @extend_schema(
         operation_id="mapping_jobs_list",
-        description="List mapping jobs (most recent first).",
+        description="List mapping jobs for a project (most recent first).",
         parameters=[
+            OpenApiParameter(name="project_id", required=True, type=int),
             OpenApiParameter(name="limit", required=False, type=int),
             OpenApiParameter(
                 name="status",
@@ -300,6 +329,8 @@ class MappingJobsView(APIView):
         responses=MappingJobListSerializer,
     )
     def get(self, request: Request) -> Response:
+        project = require_owned_project(request)
+
         try:
             limit = int(request.query_params.get("limit", DEFAULT_JOB_LIMIT))
         except ValueError:
@@ -309,7 +340,7 @@ class MappingJobsView(APIView):
             )
         limit = max(1, min(limit, MAX_JOB_LIMIT))
 
-        qs = MappingJob.objects.all().order_by("-created_at", "-id")
+        qs = _owned_jobs(request).filter(project=project).order_by("-created_at", "-id")
         status_filter = request.query_params.get("status")
         if status_filter is not None:
             if status_filter not in {c.value for c in MappingJob.Status}:
@@ -326,9 +357,7 @@ class MappingJobsView(APIView):
         )
 
 
-def _top_entities_for_job(
-    job: MappingJob, entity_type: str, limit: int
-) -> list[dict]:
+def _top_entities_for_job(job: MappingJob, entity_type: str, limit: int) -> list[dict]:
     doc_ids = (job.document_filter or {}).get("document_ids") or []
     qs = (
         Entity.objects.filter(type=entity_type, documententity__document_id__in=doc_ids)
@@ -364,7 +393,7 @@ class MappingJobSummaryView(APIView):
     )
     def get(self, request: Request, job_id: int) -> Response:
         try:
-            job = MappingJob.objects.get(pk=job_id)
+            job = _owned_jobs(request).get(pk=job_id)
         except MappingJob.DoesNotExist:
             return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
 
@@ -373,9 +402,7 @@ class MappingJobSummaryView(APIView):
                 request.query_params.get("topics_limit", DEFAULT_SUMMARY_TOPIC_LIMIT)
             )
             entities_limit = int(
-                request.query_params.get(
-                    "entities_limit", DEFAULT_SUMMARY_ENTITY_LIMIT
-                )
+                request.query_params.get("entities_limit", DEFAULT_SUMMARY_ENTITY_LIMIT)
             )
             cooc_limit = int(
                 request.query_params.get("cooc_limit", DEFAULT_SUMMARY_COOC_LIMIT)
@@ -432,9 +459,7 @@ class MappingJobSummaryView(APIView):
             "top_datasets": _top_entities_for_job(
                 job, Entity.Type.DATASET, entities_limit
             ),
-            "top_tasks": _top_entities_for_job(
-                job, Entity.Type.TASK, entities_limit
-            ),
+            "top_tasks": _top_entities_for_job(job, Entity.Type.TASK, entities_limit),
             "top_metrics": _top_entities_for_job(
                 job, Entity.Type.METRIC, entities_limit
             ),
@@ -454,7 +479,7 @@ class MappingJobDetailView(APIView):
     )
     def get(self, request: Request, job_id: int) -> Response:
         try:
-            job = MappingJob.objects.get(pk=job_id)
+            job = _owned_jobs(request).get(pk=job_id)
         except MappingJob.DoesNotExist:
             return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
         return Response(

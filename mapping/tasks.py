@@ -18,8 +18,10 @@ from mapping.services.pipeline import run_mapping_pipeline
 log = logging.getLogger(__name__)
 
 
-def _resolve_documents(document_filter: dict[str, Any]) -> list[Document]:
-    qs = Document.objects.all()
+def _resolve_documents(
+    project_id: int, document_filter: dict[str, Any]
+) -> list[Document]:
+    qs = Document.objects.filter(projects=project_id)
     source = document_filter.get("source")
     if source:
         qs = qs.filter(source=source)
@@ -40,12 +42,19 @@ def run_mapping_job(
 ) -> dict[str, Any]:
     """Execute the mapping pipeline for an existing MappingJob."""
     job = MappingJob.objects.get(pk=job_id)
-    documents = _resolve_documents(job.document_filter or {})
+    documents = _resolve_documents(job.project_id, job.document_filter or {})
     if not documents:
         job.status = MappingJob.Status.FAILED
         job.error = "no documents matched the job filter"
         job.save(update_fields=["status", "error"])
         raise ValueError(job.error)
+
+    # Record the resolved corpus so per-job entity summaries can scope counts.
+    job.document_filter = {
+        **(job.document_filter or {}),
+        "document_ids": [d.id for d in documents],
+    }
+    job.save(update_fields=["document_filter"])
 
     embedder = SentenceTransformerEmbedder(model_name=model_name)
     clusterer = BERTopicClusterer(

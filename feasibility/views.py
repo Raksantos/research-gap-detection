@@ -60,7 +60,9 @@ class RunFeasibilityAssessmentView(APIView):
 
         job_id = data["gap_detection_job_id"]
         try:
-            detection_job = GapDetectionJob.objects.get(pk=job_id)
+            detection_job = GapDetectionJob.objects.filter(
+                project__owner=request.user
+            ).get(pk=job_id)
         except GapDetectionJob.DoesNotExist:
             return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
 
@@ -115,8 +117,10 @@ class FeasibilityAssessmentListView(APIView):
         responses=FeasibilityAssessmentSerializer(many=True),
     )
     def get(self, request: Request) -> Response:
-        qs = FeasibilityAssessment.objects.select_related("gap").order_by(
-            "-overall_score", "gap_id"
+        qs = (
+            FeasibilityAssessment.objects.filter(gap__job__project__owner=request.user)
+            .select_related("gap")
+            .order_by("-overall_score", "gap_id")
         )
         job_id = request.query_params.get("gap_detection_job_id")
         if job_id is not None:
@@ -162,16 +166,20 @@ class FeasibilityAssessmentDetailView(APIView):
         responses={200: FeasibilityAssessmentSerializer, 404: None},
     )
     def get(self, request: Request, gap_id: int) -> Response:
-        if not Gap.objects.filter(pk=gap_id).exists():
-            return Response({"detail": "gap not found"}, status=status.HTTP_404_NOT_FOUND)
+        if not Gap.objects.filter(pk=gap_id, job__project__owner=request.user).exists():
+            return Response(
+                {"detail": "gap not found"}, status=status.HTTP_404_NOT_FOUND
+            )
         try:
-            assessment = FeasibilityAssessment.objects.select_related("gap").get(
-                gap_id=gap_id
+            assessment = (
+                FeasibilityAssessment.objects.filter(
+                    gap__job__project__owner=request.user
+                )
+                .select_related("gap")
+                .get(gap_id=gap_id)
             )
         except FeasibilityAssessment.DoesNotExist:
-            return Response(
-                ASSESSMENT_NOT_FOUND, status=status.HTTP_404_NOT_FOUND
-            )
+            return Response(ASSESSMENT_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
         return Response(
             FeasibilityAssessmentSerializer(_serialize_assessment(assessment)).data,
             status=status.HTTP_200_OK,

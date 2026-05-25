@@ -10,8 +10,9 @@ from ingestion.connectors.base import Connector
 from ingestion.connectors.openalex import OpenAlexConnector
 from ingestion.dedup import deduplicate
 from ingestion.filters import DocumentFilter
-from ingestion.models import Document
+from ingestion.models import Document, ProjectDocument
 from ingestion.normalization import NormalizedDocument
+from projects.models import Project
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +29,7 @@ MAX_LIMIT = 200
 @dataclass(slots=True)
 class SearchRequest:
     query: str
+    project: Project
     sources: list[str] = field(default_factory=lambda: DEFAULT_SOURCES.copy())
     limit: int = DEFAULT_LIMIT
     dedupe: bool = True
@@ -72,7 +74,7 @@ def run_search(req: SearchRequest) -> SearchResult:
         collected = deduplicate(collected)
     duplicates_collapsed = pre_dedup - len(collected)
 
-    persisted = _persist(collected) if req.persist else 0
+    persisted = _persist(collected, req.project) if req.persist else 0
 
     return SearchResult(
         documents=collected,
@@ -84,7 +86,7 @@ def run_search(req: SearchRequest) -> SearchResult:
 
 
 @transaction.atomic
-def _persist(docs: list[NormalizedDocument]) -> int:
+def _persist(docs: list[NormalizedDocument], project: Project) -> int:
     count = 0
     for doc in docs:
         defaults = asdict(doc)
@@ -100,5 +102,8 @@ def _persist(docs: list[NormalizedDocument]) -> int:
         if not created and doc.source not in (obj.sources or []):
             obj.sources = list(dict.fromkeys([*(obj.sources or []), doc.source]))
             obj.save(update_fields=["sources"])
+        # Add the document to the project's corpus. The unique (project,
+        # document) constraint makes a re-search of the same project a no-op.
+        ProjectDocument.objects.get_or_create(project=project, document=obj)
         count += 1
     return count

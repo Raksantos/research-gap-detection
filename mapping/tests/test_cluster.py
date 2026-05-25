@@ -18,6 +18,7 @@ from mapping.services.cluster import (
     TopicInfo,
     cluster_documents,
 )
+from projects.testing import make_project
 
 
 class FakeClusterer:
@@ -48,6 +49,9 @@ def _make_doc(i: int) -> Document:
 
 
 class ClusterServiceTests(TestCase):
+    def setUp(self):
+        self.project = make_project()
+
     def test_persists_clusters_memberships_and_stats(self):
         docs = [_make_doc(i) for i in range(4)]
         result = ClusteringResult(
@@ -67,7 +71,9 @@ class ClusterServiceTests(TestCase):
                 ),
             },
         )
-        job = MappingJob.objects.create(status=MappingJob.Status.RUNNING)
+        job = MappingJob.objects.create(
+            project=self.project, status=MappingJob.Status.RUNNING
+        )
         clusters = cluster_documents(job, docs, FakeClusterer(result))
 
         self.assertEqual(len(clusters), 2)
@@ -86,7 +92,7 @@ class ClusterServiceTests(TestCase):
         doc_without = Document.objects.create(
             source="arxiv", external_id="A1", title="no emb"
         )
-        job = MappingJob.objects.create()
+        job = MappingJob.objects.create(project=self.project)
         with self.assertRaises(ValueError):
             cluster_documents(
                 job,
@@ -96,7 +102,7 @@ class ClusterServiceTests(TestCase):
 
     def test_raises_if_clusterer_returns_wrong_length(self):
         docs = [_make_doc(i) for i in range(2)]
-        job = MappingJob.objects.create()
+        job = MappingJob.objects.create(project=self.project)
         bad = FakeClusterer(ClusteringResult(topic_per_doc=[0]))
         with self.assertRaises(RuntimeError):
             cluster_documents(job, docs, bad)
@@ -105,12 +111,18 @@ class ClusterServiceTests(TestCase):
 class TopicsEndpointTests(TestCase):
     def setUp(self):
         self.client = APIClient()
+        self.project = make_project()
+        self.client.force_authenticate(user=self.project.owner)
 
     def test_returns_latest_successful_job_by_default(self):
-        old = MappingJob.objects.create(status=MappingJob.Status.SUCCESS)
+        old = MappingJob.objects.create(
+            project=self.project, status=MappingJob.Status.SUCCESS
+        )
         Cluster.objects.create(job=old, label="old", keywords=["a"], size=1)
 
-        new = MappingJob.objects.create(status=MappingJob.Status.SUCCESS)
+        new = MappingJob.objects.create(
+            project=self.project, status=MappingJob.Status.SUCCESS
+        )
         Cluster.objects.create(job=new, label="new_big", keywords=["x"], size=5)
         Cluster.objects.create(job=new, label="new_small", keywords=["y"], size=2)
 
@@ -119,24 +131,36 @@ class TopicsEndpointTests(TestCase):
         new.finished_at = timezone.now()
         new.save(update_fields=["finished_at"])
 
-        resp = self.client.get(reverse("mapping-topics"))
+        resp = self.client.get(
+            reverse("mapping-topics"), {"project_id": self.project.id}
+        )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data["job_id"], new.id)
         labels = [t["label"] for t in resp.data["topics"]]
         self.assertEqual(labels, ["new_big", "new_small"])  # ordered by -size
 
     def test_returns_404_when_no_jobs(self):
-        resp = self.client.get(reverse("mapping-topics"))
+        resp = self.client.get(
+            reverse("mapping-topics"), {"project_id": self.project.id}
+        )
         self.assertEqual(resp.status_code, 404)
 
     def test_supports_explicit_job_id(self):
-        job = MappingJob.objects.create(status=MappingJob.Status.RUNNING)
+        job = MappingJob.objects.create(
+            project=self.project, status=MappingJob.Status.RUNNING
+        )
         Cluster.objects.create(job=job, label="running", keywords=[], size=0)
-        resp = self.client.get(reverse("mapping-topics"), {"job_id": job.id})
+        resp = self.client.get(
+            reverse("mapping-topics"),
+            {"project_id": self.project.id, "job_id": job.id},
+        )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data["job_id"], job.id)
         self.assertEqual(resp.data["job_status"], "running")
 
     def test_unknown_job_id_returns_404(self):
-        resp = self.client.get(reverse("mapping-topics"), {"job_id": 9999})
+        resp = self.client.get(
+            reverse("mapping-topics"),
+            {"project_id": self.project.id, "job_id": 9999},
+        )
         self.assertEqual(resp.status_code, 404)

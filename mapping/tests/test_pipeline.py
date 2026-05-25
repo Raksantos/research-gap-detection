@@ -10,7 +10,6 @@ from mapping.models import (
     CoOccurrence,
     DocumentCluster,
     DocumentEmbedding,
-    DocumentEntity,
     Entity,
     MappingJob,
 )
@@ -19,6 +18,7 @@ from mapping.services.extract import EntityMatcher
 from mapping.services.pipeline import run_mapping_pipeline
 from mapping.tests.test_cluster import FakeClusterer
 from mapping.tests.test_embed import FakeEmbedder
+from projects.testing import make_project
 
 
 DICTIONARIES = {
@@ -40,6 +40,7 @@ def _doc(i: int, title: str, abstract: str = "") -> Document:
 
 class RunMappingPipelineTests(TestCase):
     def setUp(self):
+        self.project = make_project()
         self.docs = [
             _doc(0, "BERT for QA on SQuAD", "retrieval using RAG"),
             _doc(1, "RAG improves BERT"),
@@ -62,7 +63,7 @@ class RunMappingPipelineTests(TestCase):
         )
 
     def test_happy_path_consolidates_stats_and_marks_success(self):
-        job = MappingJob.objects.create()
+        job = MappingJob.objects.create(project=self.project)
         run_mapping_pipeline(
             job, self.docs, self.embedder, self.clusterer, matcher=self.matcher
         )
@@ -96,7 +97,7 @@ class RunMappingPipelineTests(TestCase):
         DocumentEmbedding.objects.create(
             document=self.docs[0], model_name="prior", dim=4, vector=[0.1] * 4
         )
-        job = MappingJob.objects.create()
+        job = MappingJob.objects.create(project=self.project)
         run_mapping_pipeline(
             job, self.docs, self.embedder, self.clusterer, matcher=self.matcher
         )
@@ -115,7 +116,7 @@ class RunMappingPipelineTests(TestCase):
             ) -> ClusteringResult:
                 raise RuntimeError("clusterer exploded")
 
-        job = MappingJob.objects.create()
+        job = MappingJob.objects.create(project=self.project)
         with self.assertRaises(RuntimeError):
             run_mapping_pipeline(
                 job,
@@ -136,6 +137,6 @@ class RunMappingPipelineTests(TestCase):
         self.assertEqual(CoOccurrence.objects.filter(job=job).count(), 0)
 
     def test_raises_on_empty_input(self):
-        job = MappingJob.objects.create()
+        job = MappingJob.objects.create(project=self.project)
         with self.assertRaises(ValueError):
             run_mapping_pipeline(job, [], self.embedder, self.clusterer)

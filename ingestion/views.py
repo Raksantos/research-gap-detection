@@ -14,6 +14,7 @@ from ingestion.serializers import (
     SearchResponseSerializer,
 )
 from ingestion.services import SearchRequest, run_search
+from projects.scoping import get_owned_project
 
 
 @extend_schema(
@@ -34,6 +35,8 @@ class SearchView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
+        project = get_owned_project(request, data["project_id"])
+
         doc_filter = DocumentFilter(
             year_min=data.get("year_min"),
             year_max=data.get("year_max"),
@@ -41,6 +44,7 @@ class SearchView(APIView):
         )
         req = SearchRequest(
             query=data["query"],
+            project=project,
             sources=list(data.get("sources") or []),
             limit=data["limit"],
             dedupe=data["dedupe"],

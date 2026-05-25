@@ -4,12 +4,19 @@ from unittest.mock import patch
 
 from django.test import TestCase
 from django.urls import reverse
+from rest_framework.test import APIClient
 
 from ingestion.models import Document
 from ingestion.normalization import NormalizedDocument
+from projects.testing import make_project
 
 
 class SearchViewTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.project = make_project()
+        self.client.force_authenticate(user=self.project.owner)
+
     def test_search_endpoint_persists_documents(self):
         fake_docs = [
             NormalizedDocument(
@@ -42,20 +49,21 @@ class SearchViewTests(TestCase):
         ):
             resp = self.client.post(
                 reverse("ingestion-search"),
-                data={"query": "research gaps", "limit": 10},
-                content_type="application/json",
+                {"project_id": self.project.id, "query": "research gaps", "limit": 10},
+                format="json",
             )
 
         assert resp.status_code == 200, resp.content
-        data = resp.json()
+        data = resp.data
         assert len(data["documents"]) == 1
         assert data["persisted"] == 1
-        assert Document.objects.filter(doi="10.1/xyz").exists()
+        doc = Document.objects.get(doi="10.1/xyz")
+        assert list(doc.projects.all()) == [self.project]
 
     def test_search_validates_query(self):
         resp = self.client.post(
             reverse("ingestion-search"),
-            data={"query": ""},
-            content_type="application/json",
+            {"project_id": self.project.id, "query": ""},
+            format="json",
         )
         assert resp.status_code == 400

@@ -11,6 +11,11 @@ class GapDetectionJob(models.Model):
         SUCCESS = "success"
         FAILED = "failed"
 
+    project = models.ForeignKey(
+        "projects.Project",
+        on_delete=models.CASCADE,
+        related_name="gap_detection_jobs",
+    )
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.PENDING
     )
@@ -89,9 +94,7 @@ class GapEvidence(models.Model):
         IMPLICIT_LLM = "implicit_llm"
         NONE = "none"
 
-    gap = models.ForeignKey(
-        Gap, on_delete=models.CASCADE, related_name="evidence"
-    )
+    gap = models.ForeignKey(Gap, on_delete=models.CASCADE, related_name="evidence")
     document = models.ForeignKey(Document, on_delete=models.CASCADE)
     phrase_type = models.CharField(
         max_length=24, choices=PhraseType.choices, default=PhraseType.NONE

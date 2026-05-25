@@ -60,16 +60,13 @@ INSTALLED_APPS = [
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    # JWT auth is recognized when a Bearer token is present; access stays open
-    # (AllowAny) for now. Endpoints that require a user opt in explicitly via
-    # `permission_classes = [IsAuthenticated]`. The default flips to
-    # IsAuthenticated in the project-scoping phase (see AUTH-PROJECTS-PLAN.md).
+    # Project-scoping phase: every endpoint requires authentication by default.
+    # Public endpoints (registration, token obtain/refresh, the OpenAPI schema)
+    # opt out explicitly via `permission_classes`/`authentication_classes`.
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
-    "DEFAULT_PERMISSION_CLASSES": (
-        "rest_framework.permissions.AllowAny",
-    ),
+    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
 }
 
 SIMPLE_JWT = {

@@ -10,6 +10,7 @@ from feasibility.services.pipeline import run_feasibility_assessment
 from gaps.models import Gap, GapDetectionJob
 from gaps.services.llm_client import OllamaClient
 from mapping.models import Entity, MappingJob
+from projects.testing import make_project
 
 
 class FakeOllama(OllamaClient):
@@ -37,9 +38,14 @@ class FakeOllama(OllamaClient):
 
 class PipelineTests(TestCase):
     def setUp(self):
-        self.mapping = MappingJob.objects.create(status=MappingJob.Status.SUCCESS)
+        self.project = make_project()
+        self.mapping = MappingJob.objects.create(
+            project=self.project, status=MappingJob.Status.SUCCESS
+        )
         self.job = GapDetectionJob.objects.create(
-            mapping_job=self.mapping, status=GapDetectionJob.Status.SUCCESS
+            project=self.project,
+            mapping_job=self.mapping,
+            status=GapDetectionJob.Status.SUCCESS,
         )
         self.bert = Entity.objects.create(
             type=Entity.Type.METHOD, name="BERT", normalized_name="bert"
@@ -75,7 +81,13 @@ class PipelineTests(TestCase):
 
         run_feasibility_assessment(
             self.job.id,
-            weights={"dataset": 1, "benchmark": 0, "framework": 0, "cost": 0, "complexity": 0},
+            weights={
+                "dataset": 1,
+                "benchmark": 0,
+                "framework": 0,
+                "cost": 0,
+                "complexity": 0,
+            },
             ollama=FakeOllama(),
             hf=HuggingFaceClient(),
             gh=GitHubClient(),

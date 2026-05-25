@@ -11,6 +11,7 @@ from mapping.models import (
     Entity,
     MappingJob,
 )
+from projects.testing import make_project
 
 
 class MappingModelsTests(TestCase):
@@ -22,7 +23,7 @@ class MappingModelsTests(TestCase):
         cls.doc2 = Document.objects.create(
             source="arxiv", external_id="A1", title="Paper Two"
         )
-        cls.job = MappingJob.objects.create()
+        cls.job = MappingJob.objects.create(project=make_project())
 
     def test_mapping_job_defaults(self):
         self.assertEqual(self.job.status, MappingJob.Status.PENDING)

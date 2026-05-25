@@ -14,19 +14,23 @@ from feasibility.services.external_clients import (
 from feasibility.services.framework_check import assess_framework_availability
 from gaps.models import Gap, GapDetectionJob
 from mapping.models import Entity, MappingJob
+from projects.testing import make_project
 
 
 def _entity(name: str, type_: str) -> Entity:
-    return Entity.objects.create(
-        type=type_, name=name, normalized_name=name.lower()
-    )
+    return Entity.objects.create(type=type_, name=name, normalized_name=name.lower())
 
 
 class _BaseGapFixture(TestCase):
     def setUp(self):
-        self.mapping = MappingJob.objects.create(status=MappingJob.Status.SUCCESS)
+        self.project = make_project()
+        self.mapping = MappingJob.objects.create(
+            project=self.project, status=MappingJob.Status.SUCCESS
+        )
         self.job = GapDetectionJob.objects.create(
-            mapping_job=self.mapping, status=GapDetectionJob.Status.SUCCESS
+            project=self.project,
+            mapping_job=self.mapping,
+            status=GapDetectionJob.Status.SUCCESS,
         )
 
     def gap(self, entity_a: Entity | None, entity_b: Entity | None) -> Gap:
@@ -123,9 +127,7 @@ class HeuristicTests(_BaseGapFixture):
     def test_dataset_entity_scores_one(self):
         squad = _entity("SQuAD", Entity.Type.DATASET)
         gap = self.gap(squad, None)
-        score, matches, failed = assess_dataset_availability(
-            gap, HuggingFaceClient()
-        )
+        score, matches, failed = assess_dataset_availability(gap, HuggingFaceClient())
         self.assertEqual(score, 1.0)
         self.assertFalse(failed)
         self.assertEqual(matches[0]["name"], "SQuAD")
@@ -147,9 +149,7 @@ class HeuristicTests(_BaseGapFixture):
     def test_framework_dictionary_scores_one(self):
         bert = _entity("BERT", Entity.Type.METHOD)
         gap = self.gap(bert, None)
-        score, matches, failed = assess_framework_availability(
-            gap, GitHubClient()
-        )
+        score, matches, failed = assess_framework_availability(gap, GitHubClient())
         self.assertEqual(score, 1.0)
         self.assertFalse(failed)
         self.assertEqual(matches[0]["name"], "Transformers")
@@ -171,9 +171,7 @@ class HeuristicTests(_BaseGapFixture):
 
     def test_benchmark_no_match_scores_zero(self):
         unknown_dataset = _entity("UnknownDataset", Entity.Type.DATASET)
-        score, matches = assess_benchmark_availability(
-            self.gap(unknown_dataset, None)
-        )
+        score, matches = assess_benchmark_availability(self.gap(unknown_dataset, None))
         self.assertEqual(score, 0.0)
         self.assertEqual(matches, [])
 

@@ -7,14 +7,13 @@ from django.test import TestCase
 from ingestion.models import Document
 from mapping.models import CoOccurrence, DocumentEntity, Entity, MappingJob
 from mapping.services.graph import build_cooccurrences
+from projects.testing import make_project
 
 from gaps.services.rarity import RarityConfig, compute_rare_pairs
 
 
 def _entity(name: str, type_: str = Entity.Type.METHOD) -> Entity:
-    return Entity.objects.create(
-        type=type_, name=name, normalized_name=name.lower()
-    )
+    return Entity.objects.create(type=type_, name=name, normalized_name=name.lower())
 
 
 def _doc(i: int) -> Document:
@@ -29,6 +28,7 @@ class ComputeRarePairsTests(TestCase):
         # co-occurrence graph so that ONE pair is rare-but-plausible:
         #   bert × ner: each appears in 4+ docs, but together in only 1.
         # The other pairs co-occur frequently.
+        self.project = make_project()
         self.bert = _entity("BERT", Entity.Type.METHOD)
         self.gpt = _entity("GPT", Entity.Type.METHOD)
         self.ner = _entity("NER", Entity.Type.TASK)
@@ -48,7 +48,9 @@ class ComputeRarePairsTests(TestCase):
             DocumentEntity.objects.create(document=self.docs[i], entity=self.gpt)
             DocumentEntity.objects.create(document=self.docs[i], entity=self.ner)
 
-        self.job = MappingJob.objects.create(status=MappingJob.Status.SUCCESS)
+        self.job = MappingJob.objects.create(
+            project=self.project, status=MappingJob.Status.SUCCESS
+        )
         build_cooccurrences(self.job, self.docs)
         self.job.document_filter = {"document_ids": [d.id for d in self.docs]}
         self.job.save(update_fields=["document_filter"])
@@ -100,11 +102,15 @@ class ComputeRarePairsTests(TestCase):
         build_cooccurrences(self.job, self.docs)
         pairs = compute_rare_pairs(self.job)
         for p in pairs:
-            self.assertNotEqual((p.entity_a_type, p.entity_b_type),
-                                (Entity.Type.METHOD, Entity.Type.METHOD))
+            self.assertNotEqual(
+                (p.entity_a_type, p.entity_b_type),
+                (Entity.Type.METHOD, Entity.Type.METHOD),
+            )
 
     def test_empty_when_no_document_ids(self):
-        empty_job = MappingJob.objects.create(status=MappingJob.Status.SUCCESS)
+        empty_job = MappingJob.objects.create(
+            project=self.project, status=MappingJob.Status.SUCCESS
+        )
         self.assertEqual(compute_rare_pairs(empty_job), [])
 
     def test_npmi_math_sanity(self):

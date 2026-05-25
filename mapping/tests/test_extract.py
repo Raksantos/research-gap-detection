@@ -4,9 +4,10 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from ingestion.models import Document
+from ingestion.models import Document, ProjectDocument
 from mapping.models import DocumentEntity, Entity
 from mapping.services.extract import EntityMatcher, extract_entities
+from projects.testing import make_project
 
 
 SIMPLE_DICTS = {
@@ -95,12 +96,16 @@ class ExtractServiceTests(TestCase):
 class EntitiesEndpointTests(TestCase):
     def setUp(self):
         self.client = APIClient()
+        self.project = make_project()
+        self.client.force_authenticate(user=self.project.owner)
         self.docs = [
             Document.objects.create(
                 source="openalex", external_id=f"W{i}", title=f"t{i}"
             )
             for i in range(3)
         ]
+        for doc in self.docs:
+            ProjectDocument.objects.create(project=self.project, document=doc)
         bert = Entity.objects.create(
             type=Entity.Type.METHOD, name="BERT", normalized_name="bert"
         )
@@ -118,7 +123,9 @@ class EntitiesEndpointTests(TestCase):
         DocumentEntity.objects.create(document=self.docs[1], entity=squad)
 
     def test_returns_entities_ranked_by_document_count(self):
-        resp = self.client.get(reverse("mapping-entities"))
+        resp = self.client.get(
+            reverse("mapping-entities"), {"project_id": self.project.id}
+        )
         self.assertEqual(resp.status_code, 200)
         names = [(e["name"], e["document_count"]) for e in resp.data["entities"]]
         self.assertEqual(names, [("BERT", 3), ("SQuAD", 2), ("RAG", 1)])
@@ -126,23 +133,33 @@ class EntitiesEndpointTests(TestCase):
 
     def test_filters_by_type(self):
         resp = self.client.get(
-            reverse("mapping-entities"), {"type": Entity.Type.DATASET}
+            reverse("mapping-entities"),
+            {"project_id": self.project.id, "type": Entity.Type.DATASET},
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual([e["name"] for e in resp.data["entities"]], ["SQuAD"])
         self.assertEqual(resp.data["total"], 1)
 
     def test_invalid_type_returns_400(self):
-        resp = self.client.get(reverse("mapping-entities"), {"type": "bogus"})
+        resp = self.client.get(
+            reverse("mapping-entities"),
+            {"project_id": self.project.id, "type": "bogus"},
+        )
         self.assertEqual(resp.status_code, 400)
 
     def test_limit_caps_results(self):
-        resp = self.client.get(reverse("mapping-entities"), {"limit": 1})
+        resp = self.client.get(
+            reverse("mapping-entities"),
+            {"project_id": self.project.id, "limit": 1},
+        )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.data["entities"]), 1)
         self.assertEqual(resp.data["entities"][0]["name"], "BERT")
         self.assertEqual(resp.data["total"], 3)
 
     def test_invalid_limit_returns_400(self):
-        resp = self.client.get(reverse("mapping-entities"), {"limit": "abc"})
+        resp = self.client.get(
+            reverse("mapping-entities"),
+            {"project_id": self.project.id, "limit": "abc"},
+        )
         self.assertEqual(resp.status_code, 400)

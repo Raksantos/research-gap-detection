@@ -10,6 +10,7 @@ from gaps.models import Gap, GapDetectionJob, GapEvidence
 from gaps.tests.test_pipeline import FakeOllamaClient, _BaseRarePairFixture
 from ingestion.models import Document
 from mapping.models import Entity, MappingJob
+from projects.testing import make_project
 
 
 @override_settings(CELERY_TASK_ALWAYS_EAGER=True, CELERY_TASK_EAGER_PROPAGATES=True)
@@ -19,11 +20,10 @@ class RunGapDetectionEndpointTests(_BaseRarePairFixture):
     def setUp(self):
         super().setUp()
         self.client = APIClient()
+        self.client.force_authenticate(user=self.project.owner)
 
     def test_creates_job_and_enqueues_task(self):
-        with patch(
-            "gaps.tasks._build_ollama", return_value=FakeOllamaClient()
-        ):
+        with patch("gaps.tasks._build_ollama", return_value=FakeOllamaClient()):
             resp = self.client.post(
                 reverse("gaps-run"),
                 {"mapping_job_id": self.mapping_job.id, "max_gaps": 10},
@@ -37,7 +37,9 @@ class RunGapDetectionEndpointTests(_BaseRarePairFixture):
         self.assertEqual(job.config, {"max_gaps": 10})
 
     def test_rejects_non_success_mapping_job(self):
-        bad = MappingJob.objects.create(status=MappingJob.Status.PENDING)
+        bad = MappingJob.objects.create(
+            project=self.project, status=MappingJob.Status.PENDING
+        )
         resp = self.client.post(
             reverse("gaps-run"),
             {"mapping_job_id": bad.id},
@@ -64,45 +66,56 @@ class RunGapDetectionEndpointTests(_BaseRarePairFixture):
 class GapDetectionJobsEndpointTests(TestCase):
     def setUp(self):
         self.client = APIClient()
+        self.project = make_project()
+        self.client.force_authenticate(user=self.project.owner)
         self.mapping_a = MappingJob.objects.create(
-            status=MappingJob.Status.SUCCESS
+            project=self.project, status=MappingJob.Status.SUCCESS
         )
         self.mapping_b = MappingJob.objects.create(
-            status=MappingJob.Status.SUCCESS
+            project=self.project, status=MappingJob.Status.SUCCESS
         )
         self.j1 = GapDetectionJob.objects.create(
+            project=self.project,
             mapping_job=self.mapping_a,
             status=GapDetectionJob.Status.SUCCESS,
             stats={"documents": 10},
         )
         self.j2 = GapDetectionJob.objects.create(
+            project=self.project,
             mapping_job=self.mapping_b,
             status=GapDetectionJob.Status.FAILED,
             error="boom",
         )
 
     def test_lists_jobs_newest_first(self):
-        resp = self.client.get(reverse("gaps-jobs"))
+        resp = self.client.get(reverse("gaps-jobs"), {"project_id": self.project.id})
         self.assertEqual(resp.status_code, 200)
         ids = [j["id"] for j in resp.data["jobs"]]
         self.assertEqual(ids, [self.j2.id, self.j1.id])
 
     def test_filters_by_status(self):
-        resp = self.client.get(reverse("gaps-jobs"), {"status": "success"})
+        resp = self.client.get(
+            reverse("gaps-jobs"),
+            {"project_id": self.project.id, "status": "success"},
+        )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data["total"], 1)
         self.assertEqual(resp.data["jobs"][0]["id"], self.j1.id)
 
     def test_filters_by_mapping_job(self):
         resp = self.client.get(
-            reverse("gaps-jobs"), {"mapping_job_id": self.mapping_a.id}
+            reverse("gaps-jobs"),
+            {"project_id": self.project.id, "mapping_job_id": self.mapping_a.id},
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data["total"], 1)
         self.assertEqual(resp.data["jobs"][0]["id"], self.j1.id)
 
     def test_invalid_status_returns_400(self):
-        resp = self.client.get(reverse("gaps-jobs"), {"status": "weird"})
+        resp = self.client.get(
+            reverse("gaps-jobs"),
+            {"project_id": self.project.id, "status": "weird"},
+        )
         self.assertEqual(resp.status_code, 400)
 
     def test_detail_returns_full_payload(self):
@@ -120,10 +133,13 @@ class GapDetectionJobsEndpointTests(TestCase):
 class GapDetailEndpointsTests(TestCase):
     def setUp(self):
         self.client = APIClient()
+        self.project = make_project()
+        self.client.force_authenticate(user=self.project.owner)
         self.mapping = MappingJob.objects.create(
-            status=MappingJob.Status.SUCCESS
+            project=self.project, status=MappingJob.Status.SUCCESS
         )
         self.job = GapDetectionJob.objects.create(
+            project=self.project,
             mapping_job=self.mapping,
             status=GapDetectionJob.Status.SUCCESS,
         )

@@ -4,12 +4,13 @@ from unittest.mock import patch
 
 from django.test import TestCase, override_settings
 
-from ingestion.models import Document
+from ingestion.models import Document, ProjectDocument
 from mapping.models import MappingJob
 from mapping.services.cluster import ClusteringResult, TopicInfo
 from mapping.tasks import run_mapping_job
 from mapping.tests.test_cluster import FakeClusterer
 from mapping.tests.test_embed import FakeEmbedder
+from projects.testing import make_project
 
 
 def _doc(i: int, title: str) -> Document:
@@ -21,11 +22,14 @@ def _doc(i: int, title: str) -> Document:
 @override_settings(CELERY_TASK_ALWAYS_EAGER=True, CELERY_TASK_EAGER_PROPAGATES=True)
 class RunMappingJobTaskTests(TestCase):
     def setUp(self):
+        self.project = make_project()
         self.docs = [
             _doc(0, "BERT on SQuAD"),
             _doc(1, "RAG and BERT"),
             _doc(2, "something else"),
         ]
+        for doc in self.docs:
+            ProjectDocument.objects.create(project=self.project, document=doc)
         self.clusterer = FakeClusterer(
             ClusteringResult(
                 topic_per_doc=[0, 0, -1],
@@ -41,7 +45,9 @@ class RunMappingJobTaskTests(TestCase):
         )
 
     def test_task_runs_pipeline_and_returns_stats(self):
-        job = MappingJob.objects.create(document_filter={"source": "arxiv"})
+        job = MappingJob.objects.create(
+            project=self.project, document_filter={"source": "arxiv"}
+        )
 
         with (
             patch(
@@ -68,7 +74,9 @@ class RunMappingJobTaskTests(TestCase):
         )
 
     def test_task_fails_cleanly_when_no_documents_match(self):
-        job = MappingJob.objects.create(document_filter={"source": "nonexistent"})
+        job = MappingJob.objects.create(
+            project=self.project, document_filter={"source": "nonexistent"}
+        )
         with (
             patch("mapping.tasks.SentenceTransformerEmbedder"),
             patch("mapping.tasks.BERTopicClusterer"),

@@ -11,6 +11,7 @@ from feasibility.models import FeasibilityAssessment
 from gaps.models import Gap, GapDetectionJob
 from gaps.services.llm_client import OllamaClient
 from mapping.models import Entity, MappingJob
+from projects.testing import make_project
 
 
 class FakeOllama(OllamaClient):
@@ -37,9 +38,15 @@ class FakeOllama(OllamaClient):
 class FeasibilityEndpointTests(TestCase):
     def setUp(self):
         self.client = APIClient()
-        self.mapping = MappingJob.objects.create(status=MappingJob.Status.SUCCESS)
+        self.project = make_project()
+        self.client.force_authenticate(user=self.project.owner)
+        self.mapping = MappingJob.objects.create(
+            project=self.project, status=MappingJob.Status.SUCCESS
+        )
         self.job = GapDetectionJob.objects.create(
-            mapping_job=self.mapping, status=GapDetectionJob.Status.SUCCESS
+            project=self.project,
+            mapping_job=self.mapping,
+            status=GapDetectionJob.Status.SUCCESS,
         )
         self.bert = Entity.objects.create(
             type=Entity.Type.METHOD, name="BERT", normalized_name="bert"
@@ -104,6 +111,7 @@ class FeasibilityEndpointTests(TestCase):
 
     def test_rejects_non_success_gap_detection_job(self):
         pending = GapDetectionJob.objects.create(
+            project=self.project,
             mapping_job=self.mapping,
             status=GapDetectionJob.Status.PENDING,
         )

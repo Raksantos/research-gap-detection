@@ -10,6 +10,11 @@ class MappingJob(models.Model):
         SUCCESS = "success"
         FAILED = "failed"
 
+    project = models.ForeignKey(
+        "projects.Project",
+        on_delete=models.CASCADE,
+        related_name="mapping_jobs",
+    )
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.PENDING
     )
