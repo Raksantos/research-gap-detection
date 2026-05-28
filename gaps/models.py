@@ -74,11 +74,13 @@ class Gap(models.Model):
     support_count = models.IntegerField(default=0)
     summary = models.TextField(blank=True, default="")
     rationale = models.TextField(blank=True, default="")
+    priority_rank = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
         indexes = [
             models.Index(fields=["job", "-rarity_score"]),
             models.Index(fields=["type"]),
+            models.Index(fields=["job", "priority_rank"]),
         ]
 
     def __str__(self) -> str:
