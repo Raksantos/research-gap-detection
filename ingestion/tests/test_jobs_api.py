@@ -50,6 +50,11 @@ class RunIngestionEndpointTests(TestCase):
                 autospec=True,
                 side_effect=_fake_search,
             ),
+            patch(
+                "ingestion.connectors.semantic_scholar.SemanticScholarConnector.search",
+                autospec=True,
+                side_effect=_fake_search,
+            ),
         ):
             resp = self.client.post(
                 reverse("ingestion-run"),

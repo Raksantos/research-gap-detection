@@ -8,6 +8,7 @@ from django.db import transaction
 from ingestion.connectors.arxiv import ArxivConnector
 from ingestion.connectors.base import Connector
 from ingestion.connectors.openalex import OpenAlexConnector
+from ingestion.connectors.semantic_scholar import SemanticScholarConnector
 from ingestion.dedup import deduplicate
 from ingestion.filters import DocumentFilter
 from ingestion.models import Document, IngestionJob, ProjectDocument
@@ -19,6 +20,7 @@ log = logging.getLogger(__name__)
 CONNECTOR_REGISTRY: dict[str, type[Connector]] = {
     OpenAlexConnector.source_name: OpenAlexConnector,
     ArxivConnector.source_name: ArxivConnector,
+    SemanticScholarConnector.source_name: SemanticScholarConnector,
 }
 
 DEFAULT_SOURCES = list(CONNECTOR_REGISTRY)

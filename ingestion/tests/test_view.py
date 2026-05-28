@@ -46,6 +46,11 @@ class SearchViewTests(TestCase):
                 autospec=True,
                 side_effect=fake_search,
             ),
+            patch(
+                "ingestion.connectors.semantic_scholar.SemanticScholarConnector.search",
+                autospec=True,
+                side_effect=fake_search,
+            ),
         ):
             resp = self.client.post(
                 reverse("ingestion-search"),
