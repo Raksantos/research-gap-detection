@@ -47,6 +47,7 @@ class LLMGateway:
         model: str | None = None,
         prompt_version: str = DEFAULT_PROMPT_VERSION,
         *,
+        agent_model: str | None = None,
         ollama_client: OllamaClient | None = None,
         completion_fn: CompletionFn | None = None,
     ) -> None:
@@ -54,6 +55,11 @@ class LLMGateway:
             provider or os.environ.get("LLM_PROVIDER", DEFAULT_PROVIDER)
         ).lower()
         self.model = model or os.environ.get("LLM_MODEL", DEFAULT_MODEL)
+        # Tool-using agent nodes use a stronger/tool-tuned model; narrow JSON
+        # tasks keep `self.model`. Falls back to `self.model` when unset.
+        self.agent_model = (
+            agent_model or os.environ.get("LLM_AGENT_MODEL") or self.model
+        )
         self.prompt_version = prompt_version
         self._ollama = ollama_client
         self._completion = completion_fn or litellm.completion
@@ -86,6 +92,30 @@ class LLMGateway:
             },
         )
         return parsed, False
+
+    def build_agent_chat_model(self, *, model: str | None = None) -> Any:
+        """Return a LangChain `ChatLiteLLM` for tool-using agent nodes.
+
+        Uses the agent model (`LLM_AGENT_MODEL`). For the Ollama path the lab
+        proxy needs `api_base` + the `X-API-Key` header so LiteLLM routes tool
+        calls correctly.
+
+        TODO (deferred to B2b): verify tool-calling actually works against the
+        lab Ollama proxy — the agent model string must carry the LiteLLM
+        provider prefix (e.g. ``ollama_chat/llama3.1:8b``).
+        """
+        from langchain_litellm import ChatLiteLLM
+
+        agent_model = model or self.agent_model
+        kwargs: dict[str, Any] = {"model": agent_model}
+        if agent_model.startswith("ollama"):
+            base_url = os.environ.get("OLLAMA_BASE_URL")
+            if base_url:
+                kwargs["api_base"] = base_url
+            api_key = os.environ.get("OLLAMA_API_KEY")
+            if api_key:
+                kwargs["extra_headers"] = {"X-API-Key": api_key}
+        return ChatLiteLLM(**kwargs)
 
     def _build_ollama(self) -> OllamaClient:
         if self._ollama is None:
