@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "mapping",
     "gaps",
     "feasibility",
+    "agents",
 ]
 
 REST_FRAMEWORK = {
