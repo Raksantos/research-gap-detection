@@ -32,15 +32,17 @@ def _resolve_documents(
     return list(qs)
 
 
-@shared_task(name="mapping.run_mapping_job", bind=True)
-def run_mapping_job(
-    self,
+def execute_mapping_job(
     job_id: int,
     model_name: str = DEFAULT_MODEL,
     min_topic_size: int = DEFAULT_MIN_TOPIC_SIZE,
     top_n_words: int = DEFAULT_TOP_KEYWORDS,
 ) -> dict[str, Any]:
-    """Execute the mapping pipeline for an existing MappingJob."""
+    """Run the mapping pipeline for an existing MappingJob, synchronously.
+
+    Plain function so both the Celery task and the agent tool layer can call it
+    inline (the agent graph must not enqueue sub-tasks).
+    """
     job = MappingJob.objects.get(pk=job_id)
     documents = _resolve_documents(job.project_id, job.document_filter or {})
     if not documents:
@@ -63,3 +65,15 @@ def run_mapping_job(
     run_mapping_pipeline(job, documents, embedder, clusterer)
     job.refresh_from_db()
     return {"job_id": job.id, "status": job.status, "stats": job.stats}
+
+
+@shared_task(name="mapping.run_mapping_job", bind=True)
+def run_mapping_job(
+    self,
+    job_id: int,
+    model_name: str = DEFAULT_MODEL,
+    min_topic_size: int = DEFAULT_MIN_TOPIC_SIZE,
+    top_n_words: int = DEFAULT_TOP_KEYWORDS,
+) -> dict[str, Any]:
+    """Execute the mapping pipeline for an existing MappingJob."""
+    return execute_mapping_job(job_id, model_name, min_topic_size, top_n_words)
