@@ -16,6 +16,7 @@ urlpatterns = [
     path(f"{BASE_URL}mapping/", include("mapping.urls")),
     path(f"{BASE_URL}gaps/", include("gaps.urls")),
     path(f"{BASE_URL}feasibility/", include("feasibility.urls")),
+    path(f"{BASE_URL}agents/", include("agents.urls")),
     path(f"{BASE_URL}schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
         f"{BASE_URL}docs/",

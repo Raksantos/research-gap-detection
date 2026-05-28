@@ -1,0 +1,145 @@
+from __future__ import annotations
+
+from drf_spectacular.utils import extend_schema
+from rest_framework import status
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from agents.models import AgentRun
+from agents.serializers import (
+    AgentRunCreatedSerializer,
+    AgentRunCreateSerializer,
+    AgentRunResumeSerializer,
+    AgentRunSerializer,
+)
+from agents.tasks import run_graph
+from projects.models import Project
+
+RUN_NOT_FOUND = {"detail": "agent run not found"}
+
+
+def _serialize_run(run: AgentRun) -> dict:
+    pending = (
+        run.reviews.filter(decided_at__isnull=True).order_by("-created_at").first()
+    )
+    return {
+        "id": run.id,
+        "graph": run.graph,
+        "status": run.status,
+        "current_node": run.current_node,
+        "config": run.config or {},
+        "stats": run.stats or {},
+        "error": run.error or "",
+        "related_job_id": run.related_job_id,
+        "pending_review": pending.payload_in if pending is not None else None,
+        "created_at": run.created_at,
+        "updated_at": run.updated_at,
+        "finished_at": run.finished_at,
+    }
+
+
+def _owned_runs(request: Request):
+    return AgentRun.objects.filter(project__owner=request.user)
+
+
+@extend_schema(tags=["Agents"])
+class AgentRunListCreateView(APIView):
+    @extend_schema(
+        operation_id="agents_run_create",
+        request=AgentRunCreateSerializer,
+        responses={202: AgentRunCreatedSerializer, 404: None},
+    )
+    def post(self, request: Request) -> Response:
+        serializer = AgentRunCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        try:
+            project = Project.objects.get(pk=data["project_id"], owner=request.user)
+        except Project.DoesNotExist:
+            return Response(
+                {"detail": "project not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        run = AgentRun.objects.create(
+            graph=data["graph"],
+            project=project,
+            owner=request.user,
+            config=data.get("config") or {},
+        )
+        run_graph.delay(str(run.id))
+        return Response(
+            {"run_id": str(run.id), "status": run.status},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+    @extend_schema(
+        operation_id="agents_run_list",
+        responses=AgentRunSerializer(many=True),
+    )
+    def get(self, request: Request) -> Response:
+        qs = _owned_runs(request).order_by("-created_at")
+        project_id = request.query_params.get("project_id")
+        if project_id is not None:
+            try:
+                qs = qs.filter(project_id=int(project_id))
+            except ValueError:
+                return Response(
+                    {"detail": "project_id must be an integer"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        return Response(
+            AgentRunSerializer([_serialize_run(r) for r in qs[:100]], many=True).data
+        )
+
+
+@extend_schema(tags=["Agents"])
+class AgentRunDetailView(APIView):
+    @extend_schema(
+        operation_id="agents_run_detail",
+        responses={200: AgentRunSerializer, 404: None},
+    )
+    def get(self, request: Request, run_id: str) -> Response:
+        try:
+            run = _owned_runs(request).get(pk=run_id)
+        except AgentRun.DoesNotExist:
+            return Response(RUN_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+        return Response(AgentRunSerializer(_serialize_run(run)).data)
+
+
+@extend_schema(tags=["Agents"])
+class AgentRunResumeView(APIView):
+    @extend_schema(
+        operation_id="agents_run_resume",
+        request=AgentRunResumeSerializer,
+        responses={202: AgentRunCreatedSerializer, 400: None, 404: None},
+    )
+    def post(self, request: Request, run_id: str) -> Response:
+        try:
+            run = _owned_runs(request).get(pk=run_id)
+        except AgentRun.DoesNotExist:
+            return Response(RUN_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+
+        if run.status != AgentRun.Status.AWAITING_HUMAN_REVIEW:
+            return Response(
+                {
+                    "detail": (
+                        f"run {run_id} is {run.status!r}; can only resume a run "
+                        "awaiting human review"
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = AgentRunResumeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        run_graph.delay(
+            str(run.id),
+            resume_decision=serializer.validated_data["decision"],
+            decided_by_id=request.user.id,
+        )
+        return Response(
+            {"run_id": str(run.id), "status": AgentRun.Status.RUNNING},
+            status=status.HTTP_202_ACCEPTED,
+        )
