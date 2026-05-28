@@ -33,6 +33,8 @@ class FakeOllama(OllamaClient):
             return {"tier": "low", "rationale": "cheap"}, False
         if kind == "feasibility-complexity":
             return {"tier": "med", "rationale": "some integration"}, False
+        if kind == "feasibility-maturity":
+            return {"tier": "low", "rationale": "well established"}, False
         return {"justification": "Feasible because data and tooling exist."}, False
 
 
@@ -87,6 +89,7 @@ class PipelineTests(TestCase):
                 "framework": 0,
                 "cost": 0,
                 "complexity": 0,
+                "maturity": 0,
             },
             ollama=FakeOllama(),
             hf=HuggingFaceClient(),

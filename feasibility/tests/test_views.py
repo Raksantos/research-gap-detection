@@ -32,6 +32,8 @@ class FakeOllama(OllamaClient):
             return {"tier": "low", "rationale": "cheap"}, False
         if kind == "feasibility-complexity":
             return {"tier": "low", "rationale": "easy"}, False
+        if kind == "feasibility-maturity":
+            return {"tier": "low", "rationale": "mature"}, False
         return {"justification": "Straightforward assessment."}, False
 
 
@@ -78,9 +80,11 @@ class FeasibilityEndpointTests(TestCase):
             framework_score=1.0,
             cost_score=1.0,
             complexity_score=0.5,
+            maturity_score=1.0,
             overall_score=0.54,
             cost_tier="low",
             complexity_tier="med",
+            maturity_tier="low",
             matched_datasets=[],
             matched_benchmarks=[],
             matched_frameworks=[{"name": "Transformers"}],
@@ -148,6 +152,7 @@ class FeasibilityEndpointTests(TestCase):
                         "framework": 0,
                         "cost": 0,
                         "complexity": 0,
+                        "maturity": 0,
                     },
                 },
                 format="json",

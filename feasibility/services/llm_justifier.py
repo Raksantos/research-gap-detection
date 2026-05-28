@@ -29,6 +29,7 @@ def justify_assessment(
     matched_frameworks: list[dict],
     cost_tier: str,
     complexity_tier: str,
+    maturity_tier: str = "",
     force_refresh: bool = False,
 ) -> JustificationResult:
     user = (
@@ -38,6 +39,7 @@ def justify_assessment(
         f"Scores: {scores}\n"
         f"Cost tier: {cost_tier}\n"
         f"Complexity tier: {complexity_tier}\n"
+        f"Maturity tier: {maturity_tier}\n"
         f"Matched datasets: {matched_datasets}\n"
         f"Matched benchmarks: {matched_benchmarks}\n"
         f"Matched frameworks: {matched_frameworks}"

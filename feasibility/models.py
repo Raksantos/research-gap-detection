@@ -18,10 +18,12 @@ class FeasibilityAssessment(models.Model):
     framework_score = models.FloatField(default=0.0)
     cost_score = models.FloatField(default=0.0)
     complexity_score = models.FloatField(default=0.0)
+    maturity_score = models.FloatField(default=0.0)
     overall_score = models.FloatField(default=0.0)
 
     cost_tier = models.CharField(max_length=8, choices=Tier.choices)
     complexity_tier = models.CharField(max_length=8, choices=Tier.choices)
+    maturity_tier = models.CharField(max_length=8, choices=Tier.choices, default=Tier.MED)
 
     matched_datasets = models.JSONField(default=list, blank=True)
     matched_benchmarks = models.JSONField(default=list, blank=True)

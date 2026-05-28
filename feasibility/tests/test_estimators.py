@@ -7,6 +7,7 @@ from django.test import TestCase
 from feasibility.services.complexity_estimator import estimate_complexity
 from feasibility.services.cost_estimator import estimate_cost
 from feasibility.services.llm_justifier import justify_assessment
+from feasibility.services.maturity_estimator import estimate_maturity
 from gaps.models import Gap, GapDetectionJob
 from gaps.services.llm_client import OllamaClient
 from mapping.models import Entity, MappingJob
@@ -142,6 +143,29 @@ class ComplexityEstimatorTests(_GapFixture):
         )
         estimate_complexity(self.gap, ollama, force_refresh=True)
         self.assertEqual(ollama.calls, [("feasibility-complexity", True)])
+
+
+class MaturityEstimatorTests(_GapFixture):
+    def test_tier_mapping(self):
+        for tier, expected in (("low", 1.0), ("med", 0.5), ("high", 0.1)):
+            ollama = _ScriptedOllama(
+                responses_by_kind={
+                    "feasibility-maturity": {"tier": tier, "rationale": "x"},
+                }
+            )
+            result = estimate_maturity(self.gap, ollama)
+            self.assertEqual(result.tier, tier)
+            self.assertAlmostEqual(result.score, expected)
+
+    def test_unknown_tier_defaults_to_med(self):
+        ollama = _ScriptedOllama(
+            responses_by_kind={
+                "feasibility-maturity": {"tier": "bogus", "rationale": "x"},
+            }
+        )
+        result = estimate_maturity(self.gap, ollama)
+        self.assertEqual(result.tier, "med")
+        self.assertAlmostEqual(result.score, 0.5)
 
 
 class JustifierTests(_GapFixture):

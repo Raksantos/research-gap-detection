@@ -12,6 +12,7 @@ DEFAULT_WEIGHTS = {
     "framework": 0.2,
     "cost": 0.2,
     "complexity": 0.2,
+    "maturity": 0.2,
 }
 
 TIER_TO_SCORE = {"low": 1.0, "med": 0.5, "high": 0.1}

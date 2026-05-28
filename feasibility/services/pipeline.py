@@ -13,6 +13,7 @@ from feasibility.services.dataset_check import assess_dataset_availability
 from feasibility.services.external_clients import GitHubClient, HuggingFaceClient
 from feasibility.services.framework_check import assess_framework_availability
 from feasibility.services.llm_justifier import justify_assessment
+from feasibility.services.maturity_estimator import estimate_maturity
 from gaps.models import Gap, GapDetectionJob
 from gaps.services.llm_client import DEFAULT_BASE_URL, DEFAULT_MODEL, OllamaClient
 
@@ -72,6 +73,7 @@ def run_feasibility_assessment(
         )
         cost = estimate_cost(gap, ollama, force_refresh=force_refresh)
         complexity = estimate_complexity(gap, ollama, force_refresh=force_refresh)
+        maturity = estimate_maturity(gap, ollama, force_refresh=force_refresh)
 
         scores = {
             "dataset": dataset_score,
@@ -79,6 +81,7 @@ def run_feasibility_assessment(
             "framework": framework_score,
             "cost": cost.score,
             "complexity": complexity.score,
+            "maturity": maturity.score,
         }
         overall_score = _overall(scores, normalized_weights)
         justification = justify_assessment(
@@ -90,16 +93,19 @@ def run_feasibility_assessment(
             matched_frameworks=matched_frameworks,
             cost_tier=cost.tier,
             complexity_tier=complexity.tier,
+            maturity_tier=maturity.tier,
             force_refresh=force_refresh,
         )
 
         llm_raw = {
             "cost": cost.raw,
             "complexity": complexity.raw,
+            "maturity": maturity.raw,
             "justification": justification.raw,
             "cache": {
                 "cost": cost.cached,
                 "complexity": complexity.cached,
+                "maturity": maturity.cached,
                 "justification": justification.cached,
             },
             "external_lookup_failed": {
@@ -116,9 +122,11 @@ def run_feasibility_assessment(
                     "framework_score": framework_score,
                     "cost_score": cost.score,
                     "complexity_score": complexity.score,
+                    "maturity_score": maturity.score,
                     "overall_score": overall_score,
                     "cost_tier": cost.tier,
                     "complexity_tier": complexity.tier,
+                    "maturity_tier": maturity.tier,
                     "matched_datasets": matched_datasets,
                     "matched_benchmarks": matched_benchmarks,
                     "matched_frameworks": matched_frameworks,
