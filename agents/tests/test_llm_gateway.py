@@ -14,9 +14,7 @@ from gaps.services.llm_client import OllamaClient
 
 
 def _ollama_ok(payload: dict[str, Any]) -> httpx.Response:
-    return httpx.Response(
-        200, json={"message": {"content": json.dumps(payload)}}
-    )
+    return httpx.Response(200, json={"message": {"content": json.dumps(payload)}})
 
 
 class _HttpRecorder:
@@ -68,9 +66,7 @@ class LLMGatewayOllamaDelegationTests(TestCase):
         self.assertEqual(recorder.calls, 1)
 
     def test_force_refresh_bypasses_cache(self):
-        recorder = _HttpRecorder(
-            [_ollama_ok({"v": 1}), _ollama_ok({"v": 2})]
-        )
+        recorder = _HttpRecorder([_ollama_ok({"v": 1}), _ollama_ok({"v": 2})])
         ollama = OllamaClient(
             base_url="http://test:11434",
             model="m1",
@@ -90,9 +86,7 @@ class LLMGatewayOllamaDelegationTests(TestCase):
 class LLMGatewayLiteLLMTests(TestCase):
     def test_calls_litellm_and_caches(self):
         completion = _LiteLLMRecorder([json.dumps({"hello": "world"})])
-        gw = LLMGateway(
-            provider="openai", model="gpt-4o", completion_fn=completion
-        )
+        gw = LLMGateway(provider="openai", model="gpt-4o", completion_fn=completion)
 
         first, cached_a = gw.chat_json(kind="k", system="sys", user="usr")
         self.assertEqual(first, {"hello": "world"})
@@ -137,9 +131,7 @@ class LLMGatewayLiteLLMTests(TestCase):
 
     def test_non_json_response_raises_valueerror(self):
         completion = _LiteLLMRecorder(["not json"])
-        gw = LLMGateway(
-            provider="openai", model="gpt-4o", completion_fn=completion
-        )
+        gw = LLMGateway(provider="openai", model="gpt-4o", completion_fn=completion)
         with self.assertRaises(ValueError):
             gw.chat_json(kind="k", system="s", user="u")
 
@@ -152,9 +144,7 @@ class LLMGatewayLiteLLMTests(TestCase):
                 raise RuntimeError("transient boom")
             return {"choices": [{"message": {"content": json.dumps({"ok": True})}}]}
 
-        gw = LLMGateway(
-            provider="openai", model="gpt-4o", completion_fn=flaky
-        )
+        gw = LLMGateway(provider="openai", model="gpt-4o", completion_fn=flaky)
         # Skip tenacity's exponential backoff to keep the test instant.
         with patch("time.sleep"):
             result, cached = gw.chat_json(kind="k", system="s", user="u")

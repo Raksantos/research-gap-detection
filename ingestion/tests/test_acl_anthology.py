@@ -104,9 +104,5 @@ class AclAnthologyConnectorTests(SimpleTestCase):
 
     def test_normalize_drops_paper_without_title(self):
         conn = _connector([])
-        self.assertIsNone(
-            conn.normalize(_StubPaper(full_id="x.1", title=None))
-        )
-        self.assertIsNone(
-            conn.normalize(_StubPaper(full_id=None, title="Has Title"))
-        )
+        self.assertIsNone(conn.normalize(_StubPaper(full_id="x.1", title=None)))
+        self.assertIsNone(conn.normalize(_StubPaper(full_id=None, title="Has Title")))

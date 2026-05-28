@@ -137,9 +137,7 @@ def _persist(
         cluster = clusters.get(topic_id)
         if cluster is None:
             continue
-        memberships.append(
-            DocumentCluster(document=doc, cluster=cluster, score=1.0)
-        )
+        memberships.append(DocumentCluster(document=doc, cluster=cluster, score=1.0))
     DocumentCluster.objects.bulk_create(memberships)
 
     noise_count = sum(1 for t in result.topic_per_doc if t == NOISE_TOPIC)

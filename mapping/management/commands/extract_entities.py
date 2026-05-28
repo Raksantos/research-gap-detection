@@ -7,7 +7,9 @@ from mapping.services.extract import extract_entities
 
 
 class Command(BaseCommand):
-    help = "Extract methods/datasets/tasks/metrics from documents via rule-based matching."
+    help = (
+        "Extract methods/datasets/tasks/metrics from documents via rule-based matching."
+    )
 
     def add_arguments(self, parser) -> None:
         parser.add_argument("--source", default=None)

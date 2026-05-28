@@ -58,11 +58,9 @@ class ResearcherAgent:
         self.gateway = gateway or LLMGateway()
         self._chat_model = chat_model
 
-    def research_gap(
-        self, gap: Gap, *, force_refresh: bool = False
-    ) -> ResearchResult:
-        dataset_score, matched_datasets, dataset_failed = (
-            assess_dataset_availability(gap, self.hf, force_refresh=force_refresh)
+    def research_gap(self, gap: Gap, *, force_refresh: bool = False) -> ResearchResult:
+        dataset_score, matched_datasets, dataset_failed = assess_dataset_availability(
+            gap, self.hf, force_refresh=force_refresh
         )
         benchmark_score, matched_benchmarks = assess_benchmark_availability(gap)
         framework_score, matched_frameworks, framework_failed = (

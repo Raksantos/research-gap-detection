@@ -49,7 +49,9 @@ class ReviewerAgent:
             f"Draft rationale: {rationale}\n\n"
             f"Evidence excerpts:\n{quotes}"
         )
-        return self._review(kind="agent-reviewer-gap", user=user, force_refresh=force_refresh)
+        return self._review(
+            kind="agent-reviewer-gap", user=user, force_refresh=force_refresh
+        )
 
     def review_feasibility_draft(
         self,

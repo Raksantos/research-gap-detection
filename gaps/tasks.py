@@ -21,15 +21,9 @@ log = logging.getLogger(__name__)
 
 def _build_ollama(model: str | None) -> OllamaClient:
     base_url = os.environ.get("OLLAMA_BASE_URL", DEFAULT_BASE_URL)
-    chosen_model = (
-        model or os.environ.get("OLLAMA_MODEL", DEFAULT_MODEL)
-    )
-    timeout = float(
-        os.environ.get("OLLAMA_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS)
-    )
-    return OllamaClient(
-        base_url=base_url, model=chosen_model, timeout_seconds=timeout
-    )
+    chosen_model = model or os.environ.get("OLLAMA_MODEL", DEFAULT_MODEL)
+    timeout = float(os.environ.get("OLLAMA_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS))
+    return OllamaClient(base_url=base_url, model=chosen_model, timeout_seconds=timeout)
 
 
 def execute_gap_detection_job(

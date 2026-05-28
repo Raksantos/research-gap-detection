@@ -170,11 +170,7 @@ class IngestionJobsView(APIView):
             )
         limit = max(1, min(limit, MAX_JOB_LIMIT))
 
-        qs = (
-            _owned_jobs(request)
-            .filter(project=project)
-            .order_by("-created_at", "-id")
-        )
+        qs = _owned_jobs(request).filter(project=project).order_by("-created_at", "-id")
         status_filter = request.query_params.get("status")
         if status_filter is not None:
             if status_filter not in {c.value for c in IngestionJob.Status}:

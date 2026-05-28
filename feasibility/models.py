@@ -23,7 +23,9 @@ class FeasibilityAssessment(models.Model):
 
     cost_tier = models.CharField(max_length=8, choices=Tier.choices)
     complexity_tier = models.CharField(max_length=8, choices=Tier.choices)
-    maturity_tier = models.CharField(max_length=8, choices=Tier.choices, default=Tier.MED)
+    maturity_tier = models.CharField(
+        max_length=8, choices=Tier.choices, default=Tier.MED
+    )
 
     matched_datasets = models.JSONField(default=list, blank=True)
     matched_benchmarks = models.JSONField(default=list, blank=True)
@@ -44,7 +46,9 @@ class FeasibilityAssessment(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"FeasibilityAssessment(gap={self.gap_id}, score={self.overall_score:.2f})"
+        return (
+            f"FeasibilityAssessment(gap={self.gap_id}, score={self.overall_score:.2f})"
+        )
 
 
 class ExternalLookupCache(models.Model):

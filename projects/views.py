@@ -35,9 +35,7 @@ class ProjectsView(APIView):
         serializer = ProjectSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         project = serializer.save(owner=request.user)
-        return Response(
-            ProjectSerializer(project).data, status=status.HTTP_201_CREATED
-        )
+        return Response(ProjectSerializer(project).data, status=status.HTTP_201_CREATED)
 
 
 @extend_schema(tags=["Projects"])

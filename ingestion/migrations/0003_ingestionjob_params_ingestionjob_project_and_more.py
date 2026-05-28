@@ -5,26 +5,31 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('ingestion', '0002_projectdocument_document_projects_and_more'),
-        ('projects', '0001_initial'),
+        ("ingestion", "0002_projectdocument_document_projects_and_more"),
+        ("projects", "0001_initial"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='ingestionjob',
-            name='params',
+            model_name="ingestionjob",
+            name="params",
             field=models.JSONField(blank=True, default=dict),
         ),
         migrations.AddField(
-            model_name='ingestionjob',
-            name='project',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='ingestion_jobs', to='projects.project'),
+            model_name="ingestionjob",
+            name="project",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="ingestion_jobs",
+                to="projects.project",
+            ),
         ),
         migrations.AddField(
-            model_name='ingestionjob',
-            name='stats',
+            model_name="ingestionjob",
+            name="stats",
             field=models.JSONField(blank=True, default=dict),
         ),
     ]

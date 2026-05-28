@@ -41,9 +41,7 @@ class Command(BaseCommand):
             status=MappingJob.Status.RUNNING,
             document_filter={"source": opts["source"], "limit": opts["limit"]},
         )
-        self.stdout.write(
-            f"Clustering {len(documents)} documents (job={job.id})…"
-        )
+        self.stdout.write(f"Clustering {len(documents)} documents (job={job.id})…")
 
         clusterer = BERTopicClusterer(
             min_topic_size=opts["min_topic_size"],

@@ -4,20 +4,23 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('feasibility', '0001_initial'),
+        ("feasibility", "0001_initial"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='feasibilityassessment',
-            name='maturity_score',
+            model_name="feasibilityassessment",
+            name="maturity_score",
             field=models.FloatField(default=0.0),
         ),
         migrations.AddField(
-            model_name='feasibilityassessment',
-            name='maturity_tier',
-            field=models.CharField(choices=[('low', 'Low'), ('med', 'Med'), ('high', 'High')], default='med', max_length=8),
+            model_name="feasibilityassessment",
+            name="maturity_tier",
+            field=models.CharField(
+                choices=[("low", "Low"), ("med", "Med"), ("high", "High")],
+                default="med",
+                max_length=8,
+            ),
         ),
     ]

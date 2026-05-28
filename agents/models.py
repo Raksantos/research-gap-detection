@@ -71,9 +71,7 @@ class AgentHumanReview(models.Model):
         GAP_APPROVAL = "gap_approval"
         WRITER_DRAFT = "writer_draft"
 
-    run = models.ForeignKey(
-        AgentRun, on_delete=models.CASCADE, related_name="reviews"
-    )
+    run = models.ForeignKey(AgentRun, on_delete=models.CASCADE, related_name="reviews")
     node = models.CharField(max_length=64, choices=Node.choices)
     payload_in = models.JSONField(default=dict, blank=True)
     payload_out = models.JSONField(null=True, blank=True)

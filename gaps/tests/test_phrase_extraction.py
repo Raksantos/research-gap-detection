@@ -70,15 +70,22 @@ class ExtractFromTextTests(TestCase):
 class ExtractTests(TestCase):
     def test_extract_runs_over_documents(self):
         d1 = Document.objects.create(
-            source="x", external_id="1", title="T1",
+            source="x",
+            external_id="1",
+            title="T1",
             abstract="We leave this for future work.",
         )
         d2 = Document.objects.create(
-            source="x", external_id="2", title="T2",
+            source="x",
+            external_id="2",
+            title="T2",
             abstract="A clean abstract with no signals.",
         )
         d3 = Document.objects.create(
-            source="x", external_id="3", title="T3", abstract="",
+            source="x",
+            external_id="3",
+            title="T3",
+            abstract="",
         )
         hits = extract([d1, d2, d3])
         self.assertEqual(len(hits), 1)
@@ -87,6 +94,9 @@ class ExtractTests(TestCase):
 
     def test_skips_documents_with_empty_abstract(self):
         d = Document.objects.create(
-            source="x", external_id="z", title="T", abstract="",
+            source="x",
+            external_id="z",
+            title="T",
+            abstract="",
         )
         self.assertEqual(extract([d]), [])

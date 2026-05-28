@@ -33,7 +33,11 @@ class ClassifyAbstractTests(TestCase):
         canned = {
             "has_implicit_gap": True,
             "gap_phrases": [
-                {"phrase_type": "future_work", "quote": "we leave X for future work", "confidence": 0.9}
+                {
+                    "phrase_type": "future_work",
+                    "quote": "we leave X for future work",
+                    "confidence": 0.9,
+                }
             ],
             "candidate_gap_topics": ["X"],
         }
@@ -57,7 +61,11 @@ class ClassifyAbstractTests(TestCase):
         self.assertEqual(recorder.calls, 1)
 
     def test_cache_key_includes_model_and_prompt_version(self):
-        canned = {"has_implicit_gap": False, "gap_phrases": [], "candidate_gap_topics": []}
+        canned = {
+            "has_implicit_gap": False,
+            "gap_phrases": [],
+            "candidate_gap_topics": [],
+        }
         recorder_a = _Recorder([_ok_response(canned), _ok_response(canned)])
         ca = OllamaClient(model="m1", transport=httpx.MockTransport(recorder_a))
         ca.classify_abstract("T", "A")
@@ -70,7 +78,11 @@ class ClassifyAbstractTests(TestCase):
         self.assertEqual(LLMResponseCache.objects.count(), 2)
 
     def test_retry_on_transient_500_then_success(self):
-        canned = {"has_implicit_gap": False, "gap_phrases": [], "candidate_gap_topics": []}
+        canned = {
+            "has_implicit_gap": False,
+            "gap_phrases": [],
+            "candidate_gap_topics": [],
+        }
         recorder = _Recorder(
             [
                 httpx.Response(500, json={"error": "boom"}),
@@ -196,9 +208,7 @@ class ChatJsonTests(TestCase):
 
     def test_distinct_kinds_have_separate_cache_keys(self):
         canned = {"x": 1}
-        recorder = _Recorder(
-            [_ok_response(canned), _ok_response(canned)]
-        )
+        recorder = _Recorder([_ok_response(canned), _ok_response(canned)])
         client = OllamaClient(transport=httpx.MockTransport(recorder))
         client.chat_json(kind="feasibility-cost", system="sys", user="u")
         client.chat_json(kind="feasibility-complexity", system="sys", user="u")

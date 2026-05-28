@@ -190,36 +190,28 @@ FRAMEWORKS_BY_METHOD: FrameworkDict = {
     "Mistral": [
         {"name": "Transformers", "url": "https://github.com/huggingface/transformers"}
     ],
-    "CNN": [
-        {"name": "torchvision", "url": "https://github.com/pytorch/vision"}
-    ],
-    "ResNet": [
-        {"name": "torchvision", "url": "https://github.com/pytorch/vision"}
-    ],
-    "U-Net": [
-        {"name": "MONAI", "url": "https://github.com/Project-MONAI/MONAI"}
-    ],
+    "CNN": [{"name": "torchvision", "url": "https://github.com/pytorch/vision"}],
+    "ResNet": [{"name": "torchvision", "url": "https://github.com/pytorch/vision"}],
+    "U-Net": [{"name": "MONAI", "url": "https://github.com/Project-MONAI/MONAI"}],
     "Graph Neural Network": [
         {"name": "PyG", "url": "https://github.com/pyg-team/pytorch_geometric"},
         {"name": "DGL", "url": "https://github.com/dmlc/dgl"},
     ],
-    "GCN": [
-        {"name": "PyG", "url": "https://github.com/pyg-team/pytorch_geometric"}
-    ],
-    "GAT": [
-        {"name": "PyG", "url": "https://github.com/pyg-team/pytorch_geometric"}
-    ],
-    "XGBoost": [
-        {"name": "XGBoost", "url": "https://github.com/dmlc/xgboost"}
-    ],
-    "LightGBM": [
-        {"name": "LightGBM", "url": "https://github.com/microsoft/LightGBM"}
-    ],
+    "GCN": [{"name": "PyG", "url": "https://github.com/pyg-team/pytorch_geometric"}],
+    "GAT": [{"name": "PyG", "url": "https://github.com/pyg-team/pytorch_geometric"}],
+    "XGBoost": [{"name": "XGBoost", "url": "https://github.com/dmlc/xgboost"}],
+    "LightGBM": [{"name": "LightGBM", "url": "https://github.com/microsoft/LightGBM"}],
     "PPO": [
-        {"name": "Stable-Baselines3", "url": "https://github.com/DLR-RM/stable-baselines3"}
+        {
+            "name": "Stable-Baselines3",
+            "url": "https://github.com/DLR-RM/stable-baselines3",
+        }
     ],
     "DQN": [
-        {"name": "Stable-Baselines3", "url": "https://github.com/DLR-RM/stable-baselines3"}
+        {
+            "name": "Stable-Baselines3",
+            "url": "https://github.com/DLR-RM/stable-baselines3",
+        }
     ],
     "Diffusion Model": [
         {"name": "Diffusers", "url": "https://github.com/huggingface/diffusers"}
@@ -227,9 +219,7 @@ FRAMEWORKS_BY_METHOD: FrameworkDict = {
     "Stable Diffusion": [
         {"name": "Diffusers", "url": "https://github.com/huggingface/diffusers"}
     ],
-    "LoRA": [
-        {"name": "PEFT", "url": "https://github.com/huggingface/peft"}
-    ],
+    "LoRA": [{"name": "PEFT", "url": "https://github.com/huggingface/peft"}],
     "RAG": [
         {"name": "LlamaIndex", "url": "https://github.com/run-llama/llama_index"},
         {"name": "LangChain", "url": "https://github.com/langchain-ai/langchain"},

@@ -11,12 +11,8 @@ User = get_user_model()
 
 class ProjectApiTests(TestCase):
     def setUp(self):
-        self.alice = User.objects.create_user(
-            username="alice", password="s3cret-pass"
-        )
-        self.bob = User.objects.create_user(
-            username="bob", password="s3cret-pass"
-        )
+        self.alice = User.objects.create_user(username="alice", password="s3cret-pass")
+        self.bob = User.objects.create_user(username="bob", password="s3cret-pass")
 
     def _auth(self, username: str) -> dict:
         tokens = self.client.post(

@@ -9,9 +9,7 @@ from feasibility.services.common import gap_entities
 
 def assess_benchmark_availability(gap: Gap) -> tuple[float, list[dict]]:
     entities = gap_entities(gap)
-    dataset_names = {
-        e.name.lower() for e in entities if e.type == Entity.Type.DATASET
-    }
+    dataset_names = {e.name.lower() for e in entities if e.type == Entity.Type.DATASET}
     metric_names = {e.name.lower() for e in entities if e.type == Entity.Type.METRIC}
 
     direct: list[dict] = []

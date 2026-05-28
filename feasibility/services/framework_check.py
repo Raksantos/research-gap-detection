@@ -15,7 +15,9 @@ def assess_framework_availability(
     force_refresh: bool = False,
 ) -> tuple[float, list[dict], bool]:
     matched: list[dict] = []
-    methods = [entity for entity in gap_entities(gap) if entity.type == Entity.Type.METHOD]
+    methods = [
+        entity for entity in gap_entities(gap) if entity.type == Entity.Type.METHOD
+    ]
     for method in methods:
         for item in FRAMEWORKS_BY_METHOD.get(method.name, []):
             matched.append(

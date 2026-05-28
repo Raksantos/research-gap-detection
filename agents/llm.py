@@ -124,9 +124,7 @@ class LLMGateway:
                 base_url=os.environ.get("OLLAMA_BASE_URL", DEFAULT_BASE_URL),
                 model=self.model,
                 timeout_seconds=float(
-                    os.environ.get(
-                        "OLLAMA_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS
-                    )
+                    os.environ.get("OLLAMA_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS)
                 ),
                 prompt_version=self.prompt_version,
                 headers={"X-API-Key": api_key} if api_key else None,

@@ -14,20 +14,21 @@ import requests
 # ─── Configuração ─────────────────────────────────────────────────────────────
 
 BASE_URL = "https://ollama.futurelab.dcc.ufmg.br"  # Endereço do proxy da disciplina
-API_KEY  = "COLOQUE SUA CHAVE AQUI"             # Chave individual fornecida pelo monitor
+API_KEY = "COLOQUE SUA CHAVE AQUI"  # Chave individual fornecida pelo monitor
 
 HEADERS = {
     "Content-Type": "application/json",
-    "X-API-Key": API_KEY,                # Obrigatório — todas as requisições ao proxy
+    "X-API-Key": API_KEY,  # Obrigatório — todas as requisições ao proxy
 }
 
-MODELO_TEXTO     = "llama3.2:3b"         # Rápido, bom para testes
-MODELO_RACIOCINIO = "deepseek-r1:8b"     # Melhor para problemas complexos
-MODELO_CODIGO    = "deepseek-coder:latest"
-MODELO_EMBED     = "nomic-embed-text:latest"
+MODELO_TEXTO = "llama3.2:3b"  # Rápido, bom para testes
+MODELO_RACIOCINIO = "deepseek-r1:8b"  # Melhor para problemas complexos
+MODELO_CODIGO = "deepseek-coder:latest"
+MODELO_EMBED = "nomic-embed-text:latest"
 
 
 # ─── Funções utilitárias ──────────────────────────────────────────────────────
+
 
 def check_api() -> None:
     """
@@ -127,8 +128,9 @@ def gerar_texto(prompt: str, modelo: str = MODELO_TEXTO) -> str:
 def gerar_texto_stream(prompt: str, modelo: str = MODELO_TEXTO) -> None:
     """Gera texto com streaming — imprime token a token na tela."""
     payload = {"model": modelo, "prompt": prompt, "stream": True}
-    with requests.post(f"{BASE_URL}/api/generate", headers=HEADERS,
-                       json=payload, stream=True) as r:
+    with requests.post(
+        f"{BASE_URL}/api/generate", headers=HEADERS, json=payload, stream=True
+    ) as r:
         r.raise_for_status()
         for line in r.iter_lines():
             if line:
@@ -163,8 +165,9 @@ def chat(mensagens: list[dict], modelo: str = MODELO_TEXTO) -> str:
 def chat_stream(mensagens: list[dict], modelo: str = MODELO_TEXTO) -> None:
     """Chat com streaming."""
     payload = {"model": modelo, "messages": mensagens, "stream": True}
-    with requests.post(f"{BASE_URL}/api/chat", headers=HEADERS,
-                       json=payload, stream=True) as r:
+    with requests.post(
+        f"{BASE_URL}/api/chat", headers=HEADERS, json=payload, stream=True
+    ) as r:
         r.raise_for_status()
         for line in r.iter_lines():
             if line:
@@ -189,9 +192,9 @@ def gerar_embedding(texto: str, modelo: str = MODELO_EMBED) -> list[float]:
 
 def similaridade_cosseno(v1: list[float], v2: list[float]) -> float:
     """Calcula similaridade de cosseno entre dois vetores (sem numpy)."""
-    dot   = sum(a * b for a, b in zip(v1, v2))
-    norm1 = sum(a ** 2 for a in v1) ** 0.5
-    norm2 = sum(b ** 2 for b in v2) ** 0.5
+    dot = sum(a * b for a, b in zip(v1, v2))
+    norm1 = sum(a**2 for a in v1) ** 0.5
+    norm2 = sum(b**2 for b in v2) ** 0.5
     return dot / (norm1 * norm2) if norm1 and norm2 else 0.0
 
 
@@ -204,7 +207,6 @@ def divisor(titulo: str) -> None:
 # ─── Exemplos ─────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
-
     # 0. Verifica conexão e API key antes de qualquer coisa
     check_api()
 
@@ -230,35 +232,45 @@ if __name__ == "__main__":
 
     # 4. Chat simples
     divisor("4. Chat com system prompt")
-    resposta = chat([
-        {"role": "system", "content": "Você é um tutor de IA direto e didático. "
-                                       "Responda sempre em no máximo 3 linhas."},
-        {"role": "user",   "content": "Qual a diferença entre RAG e fine-tuning?"},
-    ])
+    resposta = chat(
+        [
+            {
+                "role": "system",
+                "content": "Você é um tutor de IA direto e didático. "
+                "Responda sempre em no máximo 3 linhas.",
+            },
+            {"role": "user", "content": "Qual a diferença entre RAG e fine-tuning?"},
+        ]
+    )
     print(resposta)
 
     # 5. Chat com múltiplas turnos (histórico manual)
     divisor("5. Chat com histórico de múltiplos turnos")
     historico = [
-        {"role": "system",    "content": "Você é um assistente de programação Python."},
-        {"role": "user",      "content": "O que é uma list comprehension?"},
+        {"role": "system", "content": "Você é um assistente de programação Python."},
+        {"role": "user", "content": "O que é uma list comprehension?"},
     ]
     r1 = chat(historico)
     print(f"[Turno 1]\n{r1}")
 
     historico += [
         {"role": "assistant", "content": r1},
-        {"role": "user",      "content": "Me dê um exemplo com filtro de números pares."},
+        {"role": "user", "content": "Me dê um exemplo com filtro de números pares."},
     ]
     r2 = chat(historico)
     print(f"\n[Turno 2]\n{r2}")
 
     # 6. Chat com streaming
     divisor("6. Chat com streaming")
-    chat_stream([
-        {"role": "system", "content": "Você é um assistente conciso."},
-        {"role": "user",   "content": "Quais são os 3 principais desafios de agentes LLM?"},
-    ])
+    chat_stream(
+        [
+            {"role": "system", "content": "Você é um assistente conciso."},
+            {
+                "role": "user",
+                "content": "Quais são os 3 principais desafios de agentes LLM?",
+            },
+        ]
+    )
 
     # 7. Raciocínio com deepseek-r1
     divisor("7. Raciocínio passo a passo (deepseek-r1:8b)")
@@ -291,7 +303,7 @@ if __name__ == "__main__":
     print(f"Dimensão dos vetores: {dim}")
 
     ref = 0
-    print(f"\nSimilaridade com: \"{frases[ref]}\"")
+    print(f'\nSimilaridade com: "{frases[ref]}"')
     for i, frase in enumerate(frases):
         if i == ref:
             continue
@@ -311,20 +323,30 @@ if __name__ == "__main__":
     pergunta = "Qual framework posso usar para criar agentes com papéis?"
 
     # Gera embeddings para a base e para a pergunta
-    emb_base     = [gerar_embedding(doc) for doc in base_conhecimento]
+    emb_base = [gerar_embedding(doc) for doc in base_conhecimento]
     emb_pergunta = gerar_embedding(pergunta)
 
     # Encontra o documento mais similar
-    scores = [(similaridade_cosseno(emb_pergunta, emb), doc)
-              for emb, doc in zip(emb_base, base_conhecimento)]
+    scores = [
+        (similaridade_cosseno(emb_pergunta, emb), doc)
+        for emb, doc in zip(emb_base, base_conhecimento)
+    ]
     scores.sort(reverse=True)
     doc_relevante = scores[0][1]
 
     print(f"Pergunta:         {pergunta}")
     print(f"Doc recuperado:   {doc_relevante} (score={scores[0][0]:.4f})")
 
-    resposta_rag = chat([
-        {"role": "system", "content": "Responda apenas com base no contexto fornecido."},
-        {"role": "user",   "content": f"Contexto: {doc_relevante}\n\nPergunta: {pergunta}"},
-    ])
+    resposta_rag = chat(
+        [
+            {
+                "role": "system",
+                "content": "Responda apenas com base no contexto fornecido.",
+            },
+            {
+                "role": "user",
+                "content": f"Contexto: {doc_relevante}\n\nPergunta: {pergunta}",
+            },
+        ]
+    )
     print(f"Resposta gerada:  {resposta_rag}")

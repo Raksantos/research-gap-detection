@@ -161,9 +161,7 @@ class OllamaClient:
                     f"Ollama returned non-JSON content: {content[:200]!r}"
                 ) from exc
 
-    def classify_abstract(
-        self, title: str, abstract: str
-    ) -> ClassificationResult:
+    def classify_abstract(self, title: str, abstract: str) -> ClassificationResult:
         payload = f"{title}\n{abstract}"
         key = self._cache_key("classify", payload)
         cached = self._get_cached(key)

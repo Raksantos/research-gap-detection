@@ -50,7 +50,5 @@ class Command(BaseCommand):
         job.save(update_fields=["status", "finished_at"])
 
         self.stdout.write(
-            self.style.SUCCESS(
-                f"Done. job={job.id} edges={edges} stats={job.stats}"
-            )
+            self.style.SUCCESS(f"Done. job={job.id} edges={edges} stats={job.stats}")
         )

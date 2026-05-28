@@ -58,7 +58,5 @@ class Command(BaseCommand):
         else:
             async_result = run_mapping_job.delay(**kwargs)
             self.stdout.write(
-                self.style.SUCCESS(
-                    f"Enqueued task={async_result.id} for job={job.id}"
-                )
+                self.style.SUCCESS(f"Enqueued task={async_result.id} for job={job.id}")
             )

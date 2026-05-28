@@ -5,34 +5,73 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('ingestion', '0001_initial'),
-        ('projects', '0001_initial'),
+        ("ingestion", "0001_initial"),
+        ("projects", "0001_initial"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='ProjectDocument',
+            name="ProjectDocument",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('added_at', models.DateTimeField(auto_now_add=True)),
-                ('added_via_job', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='added_documents', to='ingestion.ingestionjob')),
-                ('document', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='project_links', to='ingestion.document')),
-                ('project', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='document_links', to='projects.project')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("added_at", models.DateTimeField(auto_now_add=True)),
+                (
+                    "added_via_job",
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="added_documents",
+                        to="ingestion.ingestionjob",
+                    ),
+                ),
+                (
+                    "document",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="project_links",
+                        to="ingestion.document",
+                    ),
+                ),
+                (
+                    "project",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="document_links",
+                        to="projects.project",
+                    ),
+                ),
             ],
         ),
         migrations.AddField(
-            model_name='document',
-            name='projects',
-            field=models.ManyToManyField(blank=True, related_name='documents', through='ingestion.ProjectDocument', to='projects.project'),
+            model_name="document",
+            name="projects",
+            field=models.ManyToManyField(
+                blank=True,
+                related_name="documents",
+                through="ingestion.ProjectDocument",
+                to="projects.project",
+            ),
         ),
         migrations.AddIndex(
-            model_name='projectdocument',
-            index=models.Index(fields=['project'], name='ingestion_p_project_0976d3_idx'),
+            model_name="projectdocument",
+            index=models.Index(
+                fields=["project"], name="ingestion_p_project_0976d3_idx"
+            ),
         ),
         migrations.AddConstraint(
-            model_name='projectdocument',
-            constraint=models.UniqueConstraint(fields=('project', 'document'), name='uniq_project_document'),
+            model_name="projectdocument",
+            constraint=models.UniqueConstraint(
+                fields=("project", "document"), name="uniq_project_document"
+            ),
         ),
     ]

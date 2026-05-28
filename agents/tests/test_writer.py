@@ -51,9 +51,7 @@ class WriterGapSummaryTests(TestCase):
         )
         writer = WriterAgent(gateway=gw)
 
-        writer.draft_gap_summary(
-            entity_a="A", entity_b="B", evidence_quotes=["e"]
-        )
+        writer.draft_gap_summary(entity_a="A", entity_b="B", evidence_quotes=["e"])
         refreshed = writer.draft_gap_summary(
             entity_a="A", entity_b="B", evidence_quotes=["e"], force_refresh=True
         )
@@ -69,9 +67,7 @@ class WriterMemoryRecallTests(TestCase):
             gateway=gw,
             memory_recall=lambda query: ["prior-summary-example"],
         )
-        writer.draft_gap_summary(
-            entity_a="A", entity_b="B", evidence_quotes=["e"]
-        )
+        writer.draft_gap_summary(entity_a="A", entity_b="B", evidence_quotes=["e"])
         user_msg = rec.calls[0]["messages"][1]["content"]
         self.assertIn("prior-summary-example", user_msg)
 
@@ -82,9 +78,7 @@ class WriterMemoryRecallTests(TestCase):
             memory_recall=lambda query: ["m1", "m2", "m3", "m4", "m5"],
             memory_top_k=2,
         )
-        writer.draft_gap_summary(
-            entity_a="A", entity_b="B", evidence_quotes=["e"]
-        )
+        writer.draft_gap_summary(entity_a="A", entity_b="B", evidence_quotes=["e"])
         user_msg = rec.calls[0]["messages"][1]["content"]
         self.assertIn("m1", user_msg)
         self.assertIn("m2", user_msg)
@@ -128,9 +122,7 @@ class WriterCacheSegregationTests(TestCase):
         )
         writer = WriterAgent(gateway=gw)
 
-        writer.draft_gap_summary(
-            entity_a="A", entity_b="B", evidence_quotes=["e"]
-        )
+        writer.draft_gap_summary(entity_a="A", entity_b="B", evidence_quotes=["e"])
         writer.draft_feasibility_justification(
             gap_summary="A",
             gap_rationale="B",
