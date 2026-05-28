@@ -50,12 +50,24 @@ class IngestionJob(models.Model):
         SUCCESS = "success"
         FAILED = "failed"
 
+    project = models.ForeignKey(
+        "projects.Project",
+        on_delete=models.CASCADE,
+        related_name="ingestion_jobs",
+        null=True,
+        blank=True,
+    )
     query = models.TextField()
     sources = models.JSONField(default=list)
     limit = models.IntegerField(default=50)
+    # Request knobs beyond the columns above: dedupe, year_min, year_max,
+    # require_abstract.
+    params = models.JSONField(default=dict, blank=True)
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.PENDING
     )
+    # per_source_counts, filtered_out, duplicates_collapsed, persisted.
+    stats = models.JSONField(default=dict, blank=True)
     result_count = models.IntegerField(default=0)
     error = models.TextField(blank=True, default="")
 

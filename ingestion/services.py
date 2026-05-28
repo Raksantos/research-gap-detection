@@ -10,7 +10,7 @@ from ingestion.connectors.base import Connector
 from ingestion.connectors.openalex import OpenAlexConnector
 from ingestion.dedup import deduplicate
 from ingestion.filters import DocumentFilter
-from ingestion.models import Document, ProjectDocument
+from ingestion.models import Document, IngestionJob, ProjectDocument
 from ingestion.normalization import NormalizedDocument
 from projects.models import Project
 
@@ -46,7 +46,7 @@ class SearchResult:
     persisted: int
 
 
-def run_search(req: SearchRequest) -> SearchResult:
+def run_search(req: SearchRequest, *, job: IngestionJob | None = None) -> SearchResult:
     limit = max(1, min(req.limit, MAX_LIMIT))
     per_source: dict[str, int] = {}
     collected: list[NormalizedDocument] = []
@@ -74,7 +74,7 @@ def run_search(req: SearchRequest) -> SearchResult:
         collected = deduplicate(collected)
     duplicates_collapsed = pre_dedup - len(collected)
 
-    persisted = _persist(collected, req.project) if req.persist else 0
+    persisted = _persist(collected, req.project, job) if req.persist else 0
 
     return SearchResult(
         documents=collected,
@@ -86,7 +86,11 @@ def run_search(req: SearchRequest) -> SearchResult:
 
 
 @transaction.atomic
-def _persist(docs: list[NormalizedDocument], project: Project) -> int:
+def _persist(
+    docs: list[NormalizedDocument],
+    project: Project,
+    job: IngestionJob | None = None,
+) -> int:
     count = 0
     for doc in docs:
         defaults = asdict(doc)
@@ -103,7 +107,12 @@ def _persist(docs: list[NormalizedDocument], project: Project) -> int:
             obj.sources = list(dict.fromkeys([*(obj.sources or []), doc.source]))
             obj.save(update_fields=["sources"])
         # Add the document to the project's corpus. The unique (project,
-        # document) constraint makes a re-search of the same project a no-op.
-        ProjectDocument.objects.get_or_create(project=project, document=obj)
+        # document) constraint makes a re-search of the same project a no-op;
+        # the first job to pull in a document keeps the added_via_job link.
+        ProjectDocument.objects.get_or_create(
+            project=project,
+            document=obj,
+            defaults={"added_via_job": job},
+        )
         count += 1
     return count

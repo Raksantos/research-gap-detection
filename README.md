@@ -122,7 +122,10 @@ Use `force_refresh: true` to bypass LLM and external caches. External API failur
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| POST   | `/api/ingest/search/`                     | Run a multi-source query, normalize, dedupe, optionally persist |
+| POST   | `/api/ingest/search/`                     | Synchronous multi-source query: normalize, dedupe, optionally persist (preview) |
+| POST   | `/api/ingest/run/`                        | Create IngestionJob + dispatch async search/persist (202) |
+| GET    | `/api/ingest/jobs/`                       | List IngestionJobs for a project (filter by `status`) |
+| GET    | `/api/ingest/jobs/{id}/`                  | Full IngestionJob payload (status, stats, error) |
 | POST   | `/api/mapping/run/`                       | Create MappingJob + dispatch async pipeline (202) |
 | GET    | `/api/mapping/jobs/`                      | List MappingJobs (newest first, filter by status) |
 | GET    | `/api/mapping/jobs/{id}/`                 | Full job payload (status, stats, error) |

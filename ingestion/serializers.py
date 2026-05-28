@@ -41,3 +41,28 @@ class SearchResponseSerializer(serializers.Serializer):
     filtered_out = serializers.IntegerField()
     duplicates_collapsed = serializers.IntegerField()
     persisted = serializers.IntegerField()
+
+
+class RunIngestionResponseSerializer(serializers.Serializer):
+    job_id = serializers.IntegerField()
+    status = serializers.CharField()
+    task_id = serializers.CharField(allow_null=True, required=False)
+
+
+class IngestionJobSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    status = serializers.CharField()
+    query = serializers.CharField()
+    sources = serializers.ListField(child=serializers.CharField())
+    limit = serializers.IntegerField()
+    params = serializers.DictField()
+    stats = serializers.DictField()
+    result_count = serializers.IntegerField()
+    error = serializers.CharField(allow_blank=True)
+    created_at = serializers.DateTimeField()
+    finished_at = serializers.DateTimeField(allow_null=True)
+
+
+class IngestionJobListSerializer(serializers.Serializer):
+    total = serializers.IntegerField()
+    jobs = IngestionJobSerializer(many=True)
