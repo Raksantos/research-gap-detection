@@ -98,11 +98,11 @@ class LLMGateway:
 
         Uses the agent model (`LLM_AGENT_MODEL`). For the Ollama path the lab
         proxy needs `api_base` + the `X-API-Key` header so LiteLLM routes tool
-        calls correctly.
+        calls correctly. The agent model string must carry the LiteLLM provider
+        prefix (e.g. ``ollama_chat/qwen2.5:7b``).
 
-        TODO (deferred to B2b): verify tool-calling actually works against the
-        lab Ollama proxy — the agent model string must carry the LiteLLM
-        provider prefix (e.g. ``ollama_chat/llama3.1:8b``).
+        Tool-calling verified end-to-end against both the local docker Ollama
+        and the lab proxy (X-API-Key via ``extra_headers``).
         """
         from langchain_litellm import ChatLiteLLM
 
