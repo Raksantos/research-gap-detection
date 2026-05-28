@@ -1,0 +1,40 @@
+from __future__ import annotations
+
+from agents.graphs.state import OrchestrationState
+
+# The orchestration graph defines the macro flow (the hybrid decision); each
+# node runs a deterministic stage via the pipeline facades in
+# `agents.tools_research`. Dynamic tool-use lives inside individual agents
+# (e.g. the Researcher), not at this level.
+
+
+def mapping_node(state: OrchestrationState) -> dict:
+    from agents.tools_research import run_mapping
+
+    return {"stats": {"mapping": run_mapping(state["mapping_job_id"])}}
+
+
+def gap_detection_node(state: OrchestrationState) -> dict:
+    from agents.tools_research import run_gap_detection
+
+    summary = run_gap_detection(
+        state["gap_detection_job_id"], max_gaps=state.get("max_gaps")
+    )
+    return {"stats": {"gap_detection": summary}}
+
+
+def feasibility_node(state: OrchestrationState) -> dict:
+    from agents.tools_research import run_feasibility
+
+    summary = run_feasibility(
+        state["gap_detection_job_id"], max_gaps=state.get("max_gaps")
+    )
+    return {"stats": {"feasibility": summary}}
+
+
+def prioritize_node(state: OrchestrationState) -> dict:
+    from agents.tools_research import run_prioritization
+
+    return {
+        "stats": {"prioritize": run_prioritization(state["gap_detection_job_id"])}
+    }

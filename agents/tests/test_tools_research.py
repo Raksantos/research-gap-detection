@@ -46,11 +46,16 @@ class ResearchToolsDelegationTests(SimpleTestCase):
 
 
 class BuildResearchToolsTests(SimpleTestCase):
-    def test_registry_exposes_the_three_pipeline_tools(self):
+    def test_registry_exposes_the_pipeline_tools(self):
         registry = build_research_tools()
         self.assertEqual(
             sorted(registry.names()),
-            ["run_feasibility", "run_gap_detection", "run_mapping"],
+            [
+                "run_feasibility",
+                "run_gap_detection",
+                "run_mapping",
+                "run_prioritization",
+            ],
         )
         # Schemas must be derivable for create_react_agent.
         for tool in registry.as_list():

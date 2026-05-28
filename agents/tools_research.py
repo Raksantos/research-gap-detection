@@ -46,10 +46,24 @@ def run_feasibility(
     }
 
 
+def run_prioritization(
+    gap_detection_job_id: int, top_n: int | None = None
+) -> dict[str, Any]:
+    """Rank the gaps of a gap-detection job by feasibility-aware priority,
+    persisting Gap.priority_rank. Returns how many gaps were ranked."""
+    from agents.prioritizer import PrioritizerAgent
+    from gaps.models import GapDetectionJob
+
+    job = GapDetectionJob.objects.get(pk=gap_detection_job_id)
+    items = PrioritizerAgent().rank_job(job, top_n=top_n)
+    return {"gap_detection_job_id": gap_detection_job_id, "ranked": len(items)}
+
+
 def build_research_tools() -> ToolRegistry:
     """A registry of the deterministic pipelines exposed as agent tools."""
     registry = ToolRegistry()
     registry.add_function(run_mapping)
     registry.add_function(run_gap_detection)
     registry.add_function(run_feasibility)
+    registry.add_function(run_prioritization)
     return registry
