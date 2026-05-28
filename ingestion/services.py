@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass, field
 
 from django.db import transaction
 
+from ingestion.connectors.acl_anthology import AclAnthologyConnector
 from ingestion.connectors.arxiv import ArxivConnector
 from ingestion.connectors.base import Connector
 from ingestion.connectors.openalex import OpenAlexConnector
@@ -21,9 +22,18 @@ CONNECTOR_REGISTRY: dict[str, type[Connector]] = {
     OpenAlexConnector.source_name: OpenAlexConnector,
     ArxivConnector.source_name: ArxivConnector,
     SemanticScholarConnector.source_name: SemanticScholarConnector,
+    AclAnthologyConnector.source_name: AclAnthologyConnector,
 }
 
-DEFAULT_SOURCES = list(CONNECTOR_REGISTRY)
+# Every selectable source (used for request validation choices).
+ALL_SOURCES = list(CONNECTOR_REGISTRY)
+
+# Sources queried when the caller doesn't specify any. ACL Anthology is opt-in
+# (its first load downloads the Anthology corpus), so it's excluded here but
+# remains selectable via ALL_SOURCES.
+DEFAULT_SOURCES = [
+    name for name in ALL_SOURCES if name != AclAnthologyConnector.source_name
+]
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
 

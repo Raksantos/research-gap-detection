@@ -2,14 +2,14 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from ingestion.services import DEFAULT_LIMIT, DEFAULT_SOURCES, MAX_LIMIT
+from ingestion.services import ALL_SOURCES, DEFAULT_LIMIT, DEFAULT_SOURCES, MAX_LIMIT
 
 
 class SearchRequestSerializer(serializers.Serializer):
     project_id = serializers.IntegerField(min_value=1)
     query = serializers.CharField(min_length=1, max_length=500)
     sources = serializers.ListField(
-        child=serializers.ChoiceField(choices=DEFAULT_SOURCES),
+        child=serializers.ChoiceField(choices=ALL_SOURCES),
         required=False,
         default=lambda: list(DEFAULT_SOURCES),
     )
