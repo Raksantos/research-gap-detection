@@ -18,4 +18,8 @@ class OrchestrationState(TypedDict, total=False):
     mapping_job_id: int | None
     gap_detection_job_id: int | None
     max_gaps: int | None
+    # HITL toggles, e.g. {"gap_approval": True}. Default gap_approval is on.
+    hitl: dict
+    # Human decision captured at the gap_approval pause (ids to keep).
+    approved_gap_ids: list[int] | None
     stats: Annotated[dict, _merge]

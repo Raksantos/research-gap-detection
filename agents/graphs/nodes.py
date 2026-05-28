@@ -23,6 +23,28 @@ def gap_detection_node(state: OrchestrationState) -> dict:
     return {"stats": {"gap_detection": summary}}
 
 
+def gap_approval_node(state: OrchestrationState) -> dict:
+    """HITL pause: surface the detected gaps and wait for human approval before
+    feasibility. No-op when `hitl.gap_approval` is off."""
+    from langgraph.types import interrupt
+
+    if not state.get("hitl", {}).get("gap_approval"):
+        return {}
+
+    from gaps.models import Gap
+
+    gaps = list(
+        Gap.objects.filter(job_id=state["gap_detection_job_id"]).values(
+            "id", "summary", "rarity_score"
+        )
+    )
+    decision = interrupt({"node": "gap_approval", "gaps": gaps})
+    approved = (
+        decision.get("approved_gap_ids") if isinstance(decision, dict) else None
+    )
+    return {"approved_gap_ids": approved}
+
+
 def feasibility_node(state: OrchestrationState) -> dict:
     from agents.tools_research import run_feasibility
 
