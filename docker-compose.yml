@@ -8,9 +8,10 @@ services:
       - -c
       - |
         python manage.py migrate
-        gunicorn -b 0.0.0.0:8000 core.wsgi:application --workers 3
+        gunicorn -b 0.0.0.0:8000 core.wsgi:application --workers 3 --timeout 120
     volumes:
       - .:/app
+      - app_venv:/app/.venv
     ports:
       - 8000:8000
     depends_on:
@@ -28,6 +29,7 @@ services:
     command: celery -A core worker -l INFO
     volumes:
       - .:/app
+      - app_venv:/app/.venv
     depends_on:
       db:
         condition: service_healthy
@@ -82,3 +84,4 @@ volumes:
   data:
   ollama_models:
   pgdata:
+  app_venv:

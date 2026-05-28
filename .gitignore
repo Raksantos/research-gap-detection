@@ -134,3 +134,6 @@ Thumbs.db
 *.pem
 *.key
 secrets.json
+
+# Planning docs (kept local; never push)
+PLAN-*.md

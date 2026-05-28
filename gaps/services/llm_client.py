@@ -71,17 +71,22 @@ class OllamaClient:
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         prompt_version: str = PROMPT_VERSION,
         transport: httpx.BaseTransport | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.timeout_seconds = timeout_seconds
         self.prompt_version = prompt_version
         self._transport = transport
+        # Sent on every request — lets an authenticated Ollama proxy (e.g. the
+        # lab's X-API-Key gateway) work without changing the chat protocol.
+        self._headers = headers or {}
 
     def _http(self) -> httpx.Client:
         return httpx.Client(
             timeout=self.timeout_seconds,
             transport=self._transport,
+            headers=self._headers,
         )
 
     def _cache_key(self, kind: str, payload: str) -> str:

@@ -172,3 +172,35 @@ class LLMGatewayConstructionTests(TestCase):
             gw = LLMGateway()
         self.assertEqual(gw.provider, "openai")
         self.assertEqual(gw.model, "gpt-4o-mini")
+
+
+class OllamaProxyAuthTests(TestCase):
+    """An authenticated Ollama proxy (the lab gateway) speaks the native chat
+    protocol but requires an X-API-Key header."""
+
+    def test_ollama_client_sends_custom_headers(self):
+        captured: dict[str, Any] = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            captured["x-api-key"] = request.headers.get("X-API-Key")
+            return _ollama_ok({"ok": True})
+
+        ollama = OllamaClient(
+            base_url="http://test:11434",
+            model="m",
+            transport=httpx.MockTransport(handler),
+            headers={"X-API-Key": "secret"},
+        )
+        ollama.chat_json(kind="k", system="s", user="u")
+        self.assertEqual(captured["x-api-key"], "secret")
+
+    def test_gateway_builds_x_api_key_header_from_env(self):
+        with patch.dict(os.environ, {"OLLAMA_API_KEY": "lab-key"}):
+            client = LLMGateway(provider="ollama")._build_ollama()
+        self.assertEqual(client._headers.get("X-API-Key"), "lab-key")
+
+    def test_gateway_omits_header_when_no_key(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("OLLAMA_API_KEY", None)
+            client = LLMGateway(provider="ollama")._build_ollama()
+        self.assertEqual(client._headers, {})

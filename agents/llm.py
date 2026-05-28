@@ -89,6 +89,7 @@ class LLMGateway:
 
     def _build_ollama(self) -> OllamaClient:
         if self._ollama is None:
+            api_key = os.environ.get("OLLAMA_API_KEY")
             self._ollama = OllamaClient(
                 base_url=os.environ.get("OLLAMA_BASE_URL", DEFAULT_BASE_URL),
                 model=self.model,
@@ -98,6 +99,7 @@ class LLMGateway:
                     )
                 ),
                 prompt_version=self.prompt_version,
+                headers={"X-API-Key": api_key} if api_key else None,
             )
         return self._ollama
 
