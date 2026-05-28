@@ -2,6 +2,10 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from pgvector.django import VectorField
+
+# sentence-transformers/all-MiniLM-L6-v2 (shared with the mapping embedder).
+EMBEDDING_DIM = 384
 
 
 class AgentRun(models.Model):
@@ -91,3 +95,37 @@ class AgentHumanReview(models.Model):
     def __str__(self) -> str:
         decided = "decided" if self.decided_at else "pending"
         return f"AgentHumanReview({self.id}, {self.node}, {decided})"
+
+
+class AgentMemory(models.Model):
+    """Per-scope semantic memory for few-shot recall (e.g. prior Writer drafts).
+
+    Stored in Postgres via pgvector. Memory is scoped per agent role and
+    optionally per project so isolated research efforts don't cross-pollinate.
+    """
+
+    class Scope(models.TextChoices):
+        WRITER = "writer"
+        REVIEWER = "reviewer"
+        RESEARCHER = "researcher"
+        PRIORITIZER = "prioritizer"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    scope = models.CharField(max_length=64, choices=Scope.choices)
+    project = models.ForeignKey(
+        "projects.Project",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="agent_memories",
+    )
+    content = models.TextField()
+    embedding = VectorField(dimensions=EMBEDDING_DIM)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["scope", "project"])]
+
+    def __str__(self) -> str:
+        return f"AgentMemory({self.id}, {self.scope})"

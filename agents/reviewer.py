@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from typing import Any, NamedTuple
+from typing import Any, Callable, NamedTuple
 
 from agents.llm import LLMGateway
 
 
 REVIEWER_PROMPT_VERSION = "agent-reviewer-v1"
+
+MemoryRecall = Callable[[str], list[str]]
 
 _SYSTEM = """You review research-gap drafts for factual grounding and usefulness.
 Given a draft and its source context, return JSON:
@@ -28,8 +30,16 @@ class ReviewResult(NamedTuple):
 class ReviewerAgent:
     """Reviews Writer outputs and asks for one rewrite when quality is low."""
 
-    def __init__(self, gateway: LLMGateway | None = None) -> None:
+    def __init__(
+        self,
+        gateway: LLMGateway | None = None,
+        *,
+        memory_recall: MemoryRecall | None = None,
+        memory_top_k: int = 3,
+    ) -> None:
         self.gateway = gateway or LLMGateway(prompt_version=REVIEWER_PROMPT_VERSION)
+        self.memory_recall = memory_recall
+        self.memory_top_k = memory_top_k
 
     def review_gap_draft(
         self,
@@ -49,8 +59,21 @@ class ReviewerAgent:
             f"Draft rationale: {rationale}\n\n"
             f"Evidence excerpts:\n{quotes}"
         )
+        user = self._with_memory(f"{entity_a} {entity_b} {summary}", user)
         return self._review(
             kind="agent-reviewer-gap", user=user, force_refresh=force_refresh
+        )
+
+    def _with_memory(self, query: str, user: str) -> str:
+        if self.memory_recall is None:
+            return user
+        examples = self.memory_recall(query)[: self.memory_top_k]
+        if not examples:
+            return user
+        block = "\n".join(f"- {ex}" for ex in examples)
+        return (
+            "Prior review notes on similar drafts (reference only):\n"
+            f"{block}\n\n{user}"
         )
 
     def review_feasibility_draft(

@@ -52,7 +52,7 @@ services:
       timeout: 5s
       retries: 5
   db:
-    image: "postgres:18.1-alpine"
+    image: "pgvector/pgvector:pg18"
     ports:
       - "5432:5432"
     volumes:
