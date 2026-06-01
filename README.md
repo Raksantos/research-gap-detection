@@ -18,7 +18,7 @@ Backend API for a **Multi-Agent System for Research Gap Detection and Prioritiza
 ```
 core/          Django project (settings, urls, wsgi, celery)
 ingestion/     Corpus retrieval & ingestion app
-  connectors/  OpenAlex and arXiv clients
+  connectors/  Semantic Scholar, OpenAlex, arXiv, ACL Anthology clients
   normalization.py  field canonicalization
   dedup.py          three-layer dedup (DOI → title → fuzzy)
   filters.py        year / abstract filters
@@ -34,14 +34,22 @@ mapping/       Research space mapping app (Etapa 2)
   tests/
 gaps/          Gap detection agent (Etapa 3)
   services/    rarity (NPMI), phrase_extraction (regex), llm_client (Ollama),
-               pipeline orchestrator
+               report (auditable explanation read-model), pipeline orchestrator
   tasks.py     Celery task wrapping the pipeline
-  views.py     DRF endpoints (run, jobs, gaps list, gap detail)
+  views.py     DRF endpoints (run, jobs, gaps list, gap detail, report)
   tests/
 feasibility/   Feasibility assessment agent (Etapa 4)
   services/    external API clients, heuristics, LLM tier estimators,
                pipeline orchestrator
   views.py     DRF endpoints (sync assess, list, detail)
+  tests/
+agents/        Multi-agent orchestration (Etapa 5)
+  graphs/      LangGraph state graphs (gap_detection, feasibility, end_to_end),
+               nodes, checkpoint, shared state
+  tools.py, tools_research.py  pipeline stages exposed as agent tools
+  writer/reviewer/researcher/prioritizer  specialized agents
+  runner.py    run lifecycle (start/resume, HITL pause), run metrics
+  views.py     DRF endpoints (runs create/list/detail, resume)
   tests/
 ```
 
@@ -118,6 +126,29 @@ curl -XPOST http://localhost:8000/api/feasibility/assess/ \
 
 Use `force_refresh: true` to bypass LLM and external caches. External API failures degrade gracefully; Ollama failures fail the request. Optional `GITHUB_TOKEN` raises GitHub Search rate limits, and `HUGGINGFACE_TOKEN` is available for private datasets.
 
+## Agent orchestration (Etapa 5)
+
+The fifth module is the **stateful multi-agent orchestration layer** (LangGraph). It runs the four pipeline stages as a single graph with a checkpoint store, so a run can pause for human review and resume from where it stopped. Each stage above is exposed as an agent tool (`run_mapping`, `run_gap_detection`, `run_feasibility`, `run_prioritization`, `run_explanation`); the orchestration is the default path, not a flag-gated extra.
+
+**End-to-end graph:** `mapping → gap_detection → [HITL gap_approval] → feasibility → prioritize → explanation`.
+
+- **HITL gap_approval** — when `config.hitl.gap_approval` is set, the graph interrupts after detection and surfaces the candidate gaps. The run goes to `awaiting_human_review`; `POST /api/agents/runs/{id}/resume/` supplies the approved gap ids and continues. State persists in Postgres via the LangGraph checkpointer, so the worker is free while paused.
+- **explanation** — the terminal stage assembles the auditable report (see below) and records a compact digest (confidence summary + metrics) into the run stats.
+
+```bash
+curl -XPOST http://localhost:8000/api/agents/runs/ \
+  -H 'Content-Type: application/json' \
+  -d '{"graph": "end_to_end", "project_id": 1,
+       "config": {"mapping_job_id": 4, "gap_detection_job_id": 7,
+                  "hitl": {"gap_approval": true}}}'
+```
+
+**Auditable report (the paper's "Explanation" stage).** `GET /api/gaps/jobs/{id}/report/` is a live read-model that joins each candidate opportunity to its prioritization, feasibility assessment, a confidence label, and the corpus evidence behind it:
+
+- **Confidence / abstention** — each opportunity carries a `confidence` of `high`/`medium`/`low`/`abstain`, derived from corpus support and extracted-evidence strength. The system abstains when there is neither support nor evidence, rather than emitting an unsupported recommendation (governance, paper §IX).
+- **Facts vs. inferred** — `extracted_facts` (verbatim corpus quotes) are kept distinct from the `inferred` opportunity (LLM `summary`/`rationale`) so a reviewer can tell apart what the corpus states from what the system proposes.
+- **Operational metrics** (paper §VIII.B) — the report's `metrics` block reports `runtime_seconds`, gap/assessment/ranked counts, abstained count, and the preserved per-stage `pipeline_stats`. Run-level metrics (`runtime_seconds`, `stages_completed`) are also on the agent-run payload. LLM token cost is not tracked yet and is omitted rather than estimated.
+
 ## API
 
 | Method | Path | Purpose |
@@ -137,10 +168,15 @@ Use `force_refresh: true` to bypass LLM and external caches. External API failur
 | GET    | `/api/gaps/jobs/`                         | List GapDetectionJobs (filter by `status`, `mapping_job_id`) |
 | GET    | `/api/gaps/jobs/{id}/`                    | Full GapDetectionJob payload (status, stats, error) |
 | GET    | `/api/gaps/jobs/{id}/gaps/`               | Gaps for a job (sorted by rarity, filter by `type`) |
+| GET    | `/api/gaps/jobs/{id}/report/`             | Auditable, evidence-grounded report: ranked opportunities + feasibility + confidence + evidence (optional `top_n`) |
 | GET    | `/api/gaps/{id}/`                         | Single gap with full evidence rows |
 | POST   | `/api/feasibility/assess/`                | Run sync feasibility assessment for a GapDetectionJob |
 | GET    | `/api/feasibility/`                       | List assessments (filter by `gap_detection_job_id`, tiers) |
 | GET    | `/api/feasibility/{gap_id}/`              | Single assessment for one gap |
+| POST   | `/api/agents/runs/`                       | Start an orchestrated run (`gap_detection` / `feasibility` / `end_to_end`) (202) |
+| GET    | `/api/agents/runs/`                       | List agent runs for a project (filter by `project_id`) |
+| GET    | `/api/agents/runs/{id}/`                  | Run status, stats, `pending_review`, and operational `metrics` |
+| POST   | `/api/agents/runs/{id}/resume/`           | Resume a run paused at a HITL node with a human decision (202) |
 | GET    | `/api/docs/`                              | Swagger UI |
 | GET    | `/api/redoc/`                             | ReDoc |
 | GET    | `/api/schema/`                            | OpenAPI schema |
@@ -242,7 +278,8 @@ Mapping, gap-detection, and feasibility tests mock the heavy collaborators — e
 
 ## Roadmap
 
-With ingestion, mapping, gap detection, and feasibility assessment in place, the next modules are:
+Ingestion, mapping, gap detection, feasibility assessment, and the multi-agent orchestration layer (including the auditable explanation report and HITL review) are all in place. Remaining directions:
 
 - Semantic deduplication on top of the existing dedup layers
-- Multi-agent orchestration for gap prioritization
+- LLM token-cost accounting surfaced through the run metrics
+- Evaluation study (paper §VIII.C): baselines, ablations, and ranking-correlation against expert-labeled ground truth

@@ -26,6 +26,7 @@ class AgentRunSerializer(serializers.Serializer):
     error = serializers.CharField(allow_blank=True)
     related_job_id = serializers.IntegerField(allow_null=True)
     pending_review = serializers.JSONField(allow_null=True)
+    metrics = serializers.JSONField()
     created_at = serializers.DateTimeField()
     updated_at = serializers.DateTimeField()
     finished_at = serializers.DateTimeField(allow_null=True)

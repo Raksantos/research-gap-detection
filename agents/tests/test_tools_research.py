@@ -51,6 +51,7 @@ class BuildResearchToolsTests(SimpleTestCase):
         self.assertEqual(
             sorted(registry.names()),
             [
+                "run_explanation",
                 "run_feasibility",
                 "run_gap_detection",
                 "run_mapping",

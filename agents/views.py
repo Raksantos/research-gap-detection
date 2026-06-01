@@ -13,6 +13,7 @@ from agents.serializers import (
     AgentRunResumeSerializer,
     AgentRunSerializer,
 )
+from agents.runner import run_metrics
 from agents.tasks import run_graph
 from projects.models import Project
 
@@ -33,6 +34,7 @@ def _serialize_run(run: AgentRun) -> dict:
         "error": run.error or "",
         "related_job_id": run.related_job_id,
         "pending_review": pending.payload_in if pending is not None else None,
+        "metrics": run_metrics(run),
         "created_at": run.created_at,
         "updated_at": run.updated_at,
         "finished_at": run.finished_at,

@@ -79,3 +79,52 @@ class GapDetailSerializer(serializers.Serializer):
     summary = serializers.CharField(allow_blank=True)
     rationale = serializers.CharField(allow_blank=True)
     evidence = GapEvidenceSerializer(many=True)
+
+
+class ConfidenceSerializer(serializers.Serializer):
+    level = serializers.CharField()
+    reason = serializers.CharField()
+
+
+class InferredOpportunitySerializer(serializers.Serializer):
+    summary = serializers.CharField(allow_blank=True)
+    rationale = serializers.CharField(allow_blank=True)
+
+
+class FeasibilityReportSerializer(serializers.Serializer):
+    overall_score = serializers.FloatField()
+    dataset_score = serializers.FloatField()
+    benchmark_score = serializers.FloatField()
+    framework_score = serializers.FloatField()
+    cost_score = serializers.FloatField()
+    complexity_score = serializers.FloatField()
+    maturity_score = serializers.FloatField()
+    cost_tier = serializers.CharField()
+    complexity_tier = serializers.CharField()
+    maturity_tier = serializers.CharField()
+    matched_datasets = serializers.JSONField()
+    matched_benchmarks = serializers.JSONField()
+    matched_frameworks = serializers.JSONField()
+    justification = serializers.CharField(allow_blank=True)
+
+
+class OpportunitySerializer(serializers.Serializer):
+    rank = serializers.IntegerField(allow_null=True)
+    gap_id = serializers.IntegerField()
+    type = serializers.CharField()
+    entity_a = EntityRefSerializer(allow_null=True)
+    entity_b = EntityRefSerializer(allow_null=True)
+    confidence = ConfidenceSerializer()
+    inferred = InferredOpportunitySerializer()
+    rarity_score = serializers.FloatField()
+    support_count = serializers.IntegerField()
+    feasibility = FeasibilityReportSerializer(allow_null=True)
+    extracted_facts = GapEvidenceSerializer(many=True)
+
+
+class GapReportSerializer(serializers.Serializer):
+    job_id = serializers.IntegerField()
+    generated_at = serializers.CharField()
+    confidence_summary = serializers.JSONField()
+    metrics = serializers.JSONField()
+    opportunities = OpportunitySerializer(many=True)

@@ -16,6 +16,7 @@ from projects.testing import make_project
 def _facade(ret: dict) -> Any:
     def fn(*args: Any, **kwargs: Any) -> dict:
         return ret
+
     return fn
 
 
@@ -90,7 +91,7 @@ class HITLRunnerTests(TransactionTestCase):
         self.assertEqual(review.payload_out["approved_gap_ids"], [self.gap.id])
         self.assertEqual(review.decided_by_id, self.project.owner.id)
 
-    def test_hitl_off_runs_straight_through(self):
+    def test_hitl_off_runs_straight_through_and_explains(self):
         self.run.config = {
             "mapping_job_id": self.mapping.id,
             "gap_detection_job_id": self.job.id,
@@ -105,3 +106,22 @@ class HITLRunnerTests(TransactionTestCase):
         self.run.refresh_from_db()
         self.assertEqual(self.run.status, AgentRun.Status.SUCCESS)
         self.assertEqual(self.run.reviews.count(), 0)
+        # The terminal explanation stage ran on the real gap rows.
+        self.assertIn("explanation", self.run.stats)
+        self.assertIn("confidence_summary", self.run.stats["explanation"])
+
+    def test_run_metrics_reports_runtime_and_stage_count(self):
+        from agents.runner import run_metrics
+
+        p1, p2, p3, p4 = _patch_facades()
+        with p1, p2, p3, p4:
+            self.run.config = {**self.run.config, "hitl": {"gap_approval": False}}
+            self.run.save(update_fields=["config"])
+            start_run(self.run, checkpointer=MemorySaver())
+
+        self.run.refresh_from_db()
+        metrics = run_metrics(self.run)
+        self.assertIsNotNone(metrics["runtime_seconds"])
+        self.assertGreaterEqual(metrics["runtime_seconds"], 0.0)
+        self.assertEqual(metrics["stages_completed"], len(self.run.stats))
+        self.assertIn("explanation", metrics["stages"])

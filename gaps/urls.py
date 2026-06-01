@@ -4,6 +4,7 @@ from gaps.views import (
     GapDetailView,
     GapDetectionJobDetailView,
     GapDetectionJobGapsView,
+    GapDetectionJobReportView,
     GapDetectionJobsView,
     RunGapDetectionView,
 )
@@ -20,6 +21,11 @@ urlpatterns = [
         "jobs/<int:job_id>/gaps/",
         GapDetectionJobGapsView.as_view(),
         name="gaps-job-gaps",
+    ),
+    path(
+        "jobs/<int:job_id>/report/",
+        GapDetectionJobReportView.as_view(),
+        name="gaps-job-report",
     ),
     path("<int:gap_id>/", GapDetailView.as_view(), name="gaps-gap-detail"),
 ]

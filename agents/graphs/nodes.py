@@ -39,9 +39,7 @@ def gap_approval_node(state: OrchestrationState) -> dict:
         )
     )
     decision = interrupt({"node": "gap_approval", "gaps": gaps})
-    approved = (
-        decision.get("approved_gap_ids") if isinstance(decision, dict) else None
-    )
+    approved = decision.get("approved_gap_ids") if isinstance(decision, dict) else None
     return {"approved_gap_ids": approved}
 
 
@@ -57,6 +55,12 @@ def feasibility_node(state: OrchestrationState) -> dict:
 def prioritize_node(state: OrchestrationState) -> dict:
     from agents.tools_research import run_prioritization
 
-    return {
-        "stats": {"prioritize": run_prioritization(state["gap_detection_job_id"])}
-    }
+    return {"stats": {"prioritize": run_prioritization(state["gap_detection_job_id"])}}
+
+
+def explanation_node(state: OrchestrationState) -> dict:
+    """Final stage (paper, Fig. 1 "Explanation"): build the auditable,
+    evidence-grounded report and record its digest in the run stats."""
+    from agents.tools_research import run_explanation
+
+    return {"stats": {"explanation": run_explanation(state["gap_detection_job_id"])}}

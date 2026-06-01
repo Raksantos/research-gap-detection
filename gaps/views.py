@@ -11,10 +11,12 @@ from gaps.serializers import (
     GapDetailSerializer,
     GapDetectionJobListSerializer,
     GapDetectionJobSerializer,
+    GapReportSerializer,
     GapsResponseSerializer,
     RunGapDetectionRequestSerializer,
     RunGapDetectionResponseSerializer,
 )
+from gaps.services.report import build_report
 from gaps.tasks import run_gap_detection_job
 from mapping.models import MappingJob
 from projects.scoping import require_owned_project
@@ -294,6 +296,39 @@ class GapDetectionJobGapsView(APIView):
         gaps = [_serialize_gap_list_item(g) for g in qs[:limit]]
         payload = {"job_id": job.id, "total": qs.count(), "gaps": gaps}
         return Response(GapsResponseSerializer(payload).data, status=status.HTTP_200_OK)
+
+
+@extend_schema(tags=["Gaps"])
+class GapDetectionJobReportView(APIView):
+    @extend_schema(
+        operation_id="gaps_job_report",
+        description=(
+            "Auditable, evidence-grounded report for a job: candidate "
+            "opportunities ranked by priority, each joined to its feasibility "
+            "assessment, confidence label, and the corpus evidence behind it "
+            "(the paper's final 'Explanation' pipeline stage)."
+        ),
+        parameters=[OpenApiParameter(name="top_n", required=False, type=int)],
+        responses={200: GapReportSerializer, 404: None},
+    )
+    def get(self, request: Request, job_id: int) -> Response:
+        try:
+            job = _owned_jobs(request).get(pk=job_id)
+        except GapDetectionJob.DoesNotExist:
+            return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
+
+        top_n = request.query_params.get("top_n")
+        if top_n is not None:
+            try:
+                top_n = max(1, int(top_n))
+            except ValueError:
+                return Response(
+                    {"detail": "top_n must be an integer"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        report = build_report(job, top_n=top_n)
+        return Response(GapReportSerializer(report).data, status=status.HTTP_200_OK)
 
 
 @extend_schema(tags=["Gaps"])

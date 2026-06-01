@@ -15,6 +15,7 @@ def _recorder(name: str, order: list[str], ret: dict) -> Any:
     def fn(*args: Any, **kwargs: Any) -> dict:
         order.append(name)
         return ret
+
     return fn
 
 
@@ -36,6 +37,10 @@ def _patch_facades(order: list[str]):
             "agents.tools_research.run_prioritization",
             _recorder("prioritize", order, {"ranked": 2}),
         ),
+        patch(
+            "agents.tools_research.run_explanation",
+            _recorder("explanation", order, {"confidence_summary": {"high": 2}}),
+        ),
     )
 
 
@@ -45,22 +50,26 @@ _INPUT = {"mapping_job_id": 1, "gap_detection_job_id": 2, "stats": {}}
 class OrchestrationGraphTests(SimpleTestCase):
     def test_end_to_end_runs_all_stages_in_order(self):
         order: list[str] = []
-        p1, p2, p3, p4 = _patch_facades(order)
-        with p1, p2, p3, p4:
+        p1, p2, p3, p4, p5 = _patch_facades(order)
+        with p1, p2, p3, p4, p5:
             graph = build_end_to_end_graph()
             final = graph.invoke(dict(_INPUT))
 
         self.assertEqual(
-            order, ["mapping", "gap_detection", "feasibility", "prioritize"]
+            order,
+            ["mapping", "gap_detection", "feasibility", "prioritize", "explanation"],
         )
         self.assertEqual(final["stats"]["mapping"]["status"], "success")
         self.assertEqual(final["stats"]["feasibility"]["assessed_count"], 2)
         self.assertEqual(final["stats"]["prioritize"]["ranked"], 2)
+        self.assertEqual(
+            final["stats"]["explanation"]["confidence_summary"], {"high": 2}
+        )
 
     def test_gap_detection_graph_stops_after_gap_detection(self):
         order: list[str] = []
-        p1, p2, p3, p4 = _patch_facades(order)
-        with p1, p2, p3, p4:
+        p1, p2, p3, p4, p5 = _patch_facades(order)
+        with p1, p2, p3, p4, p5:
             graph = build_gap_detection_graph()
             final = graph.invoke(dict(_INPUT))
 
@@ -69,8 +78,8 @@ class OrchestrationGraphTests(SimpleTestCase):
 
     def test_feasibility_graph_assesses_then_prioritizes(self):
         order: list[str] = []
-        p1, p2, p3, p4 = _patch_facades(order)
-        with p1, p2, p3, p4:
+        p1, p2, p3, p4, p5 = _patch_facades(order)
+        with p1, p2, p3, p4, p5:
             graph = build_feasibility_graph()
             final = graph.invoke(dict(_INPUT))
 
@@ -79,8 +88,8 @@ class OrchestrationGraphTests(SimpleTestCase):
 
     def test_checkpointer_persists_final_state(self):
         order: list[str] = []
-        p1, p2, p3, p4 = _patch_facades(order)
-        with p1, p2, p3, p4:
+        p1, p2, p3, p4, p5 = _patch_facades(order)
+        with p1, p2, p3, p4, p5:
             graph = build_end_to_end_graph(checkpointer=MemorySaver())
             config = {"configurable": {"thread_id": "run-1"}}
             graph.invoke(dict(_INPUT), config=config)

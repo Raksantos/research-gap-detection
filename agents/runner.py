@@ -18,6 +18,22 @@ GRAPH_BUILDERS = {
 }
 
 
+def run_metrics(run: AgentRun) -> dict[str, Any]:
+    """Operational metrics for a run (paper, Section VIII.B): wall-clock runtime
+    and the number of pipeline stages executed (a tool-call proxy at the
+    orchestration level). LLM token cost is not tracked anywhere yet, so it is
+    omitted rather than estimated."""
+    runtime = None
+    if run.finished_at and run.created_at:
+        runtime = (run.finished_at - run.created_at).total_seconds()
+    stats = run.stats or {}
+    return {
+        "runtime_seconds": runtime,
+        "stages_completed": len(stats),
+        "stages": sorted(stats.keys()),
+    }
+
+
 def start_run(run: AgentRun, *, checkpointer: Any | None = None) -> AgentRun:
     """Begin a run's graph. Transitions to running, then to either
     awaiting_human_review (paused at a HITL node) or success/failed."""
@@ -37,9 +53,7 @@ def resume_run(
 ) -> AgentRun:
     """Resume a paused run with a human decision, recording it on the pending
     review and continuing the graph from its checkpoint."""
-    review = (
-        run.reviews.filter(decided_at__isnull=True).order_by("-created_at").first()
-    )
+    review = run.reviews.filter(decided_at__isnull=True).order_by("-created_at").first()
     if review is not None:
         review.payload_out = decision
         review.decided_at = timezone.now()

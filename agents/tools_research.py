@@ -59,6 +59,17 @@ def run_prioritization(
     return {"gap_detection_job_id": gap_detection_job_id, "ranked": len(items)}
 
 
+def run_explanation(gap_detection_job_id: int) -> dict[str, Any]:
+    """Build the auditable, evidence-grounded report for a gap-detection job
+    (the paper's final 'Explanation' stage) and return a compact digest:
+    confidence summary, operational metrics, and the top-ranked gap ids."""
+    from gaps.models import GapDetectionJob
+    from gaps.services.report import report_digest
+
+    job = GapDetectionJob.objects.get(pk=gap_detection_job_id)
+    return report_digest(job)
+
+
 def build_research_tools() -> ToolRegistry:
     """A registry of the deterministic pipelines exposed as agent tools."""
     registry = ToolRegistry()
@@ -66,4 +77,5 @@ def build_research_tools() -> ToolRegistry:
     registry.add_function(run_gap_detection)
     registry.add_function(run_feasibility)
     registry.add_function(run_prioritization)
+    registry.add_function(run_explanation)
     return registry
