@@ -16,6 +16,7 @@ SAMPLE_RESPONSE = {
             "title": "A Study of Research Gaps",
             "display_name": "A Study of Research Gaps",
             "publication_year": 2024,
+            "cited_by_count": 137,
             "abstract_inverted_index": {
                 "Research": [0],
                 "gaps": [1],
@@ -78,6 +79,7 @@ class OpenAlexConnectorTests(SimpleTestCase):
         self.assertNotIn("Thermodynamics", d.keywords)
         self.assertIn("Deep Learning", d.keywords)
         self.assertEqual(d.abstract, "Research gaps matter .")
+        self.assertEqual(d.citation_count, 137)
 
     def test_normalize_handles_empty_concepts(self):
         conn = OpenAlexConnector()
@@ -87,3 +89,5 @@ class OpenAlexConnectorTests(SimpleTestCase):
         assert doc is not None
         self.assertEqual(doc.keywords, [])
         self.assertEqual(doc.authors, [])
+        # No cited_by_count in payload -> None, distinct from a real zero.
+        self.assertIsNone(doc.citation_count)

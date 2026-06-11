@@ -104,6 +104,7 @@ class OpenAlexConnector(Connector):
             doi=normalize_doi(raw.get("doi")),
             keywords=keywords,
             url=raw.get("id"),
+            citation_count=raw.get("cited_by_count"),
         )
 
 

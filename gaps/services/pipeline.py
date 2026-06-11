@@ -185,6 +185,24 @@ def _quotes_for_summary(rows: Sequence[_EvidenceRow]) -> list[str]:
     return quotes
 
 
+def _mean_citations(
+    doc_ids: set[int], citations_by_doc: dict[int, int | None]
+) -> float:
+    """Mean citation count over support docs that report one, 0.0 otherwise.
+
+    Docs whose source never exposed citations (arXiv, ACL) contribute nothing
+    rather than a zero, so a gap is not penalised merely for being grounded in
+    sources without citation metadata. Note citations are an age-confounded
+    proxy: recent papers accrue fewer regardless of quality (paper Section III.D).
+    """
+    counts = [
+        citations_by_doc[d]
+        for d in doc_ids
+        if citations_by_doc.get(d) is not None
+    ]
+    return sum(counts) / len(counts) if counts else 0.0
+
+
 def _persist_gap(
     job: GapDetectionJob,
     pair: RarePair,
@@ -193,7 +211,9 @@ def _persist_gap(
     rows: Sequence[_EvidenceRow],
     summary: GapSummary,
     gap_type: str,
+    citations_by_doc: dict[int, int | None],
 ) -> Gap:
+    support_doc_ids = {r.document_id for r in rows}
     with transaction.atomic():
         gap = Gap.objects.create(
             job=job,
@@ -201,7 +221,8 @@ def _persist_gap(
             entity_a=entity_a,
             entity_b=entity_b,
             rarity_score=pair.rarity_score,
-            support_count=len({r.document_id for r in rows}),
+            support_count=len(support_doc_ids),
+            mean_citations=_mean_citations(support_doc_ids, citations_by_doc),
             summary=summary.summary,
             rationale=summary.rationale,
         )
@@ -252,6 +273,8 @@ def run_gap_detection_pipeline(
         job.stats = {**job.stats, "documents": len(documents)}
         job.save(update_fields=["stats"])
 
+        citations_by_doc = {d.id: d.citation_count for d in documents}
+
         rare_pairs = compute_rare_pairs(mapping_job, rarity_config)
         regex_hits = extract(documents)
         regex_by_doc = _regex_hits_by_doc(regex_hits)
@@ -288,7 +311,10 @@ def run_gap_detection_pipeline(
                 entity_b.name,
                 _quotes_for_summary(rows),
             )
-            _persist_gap(job, pair, entity_a, entity_b, rows, summary, gap_type)
+            _persist_gap(
+                job, pair, entity_a, entity_b, rows, summary, gap_type,
+                citations_by_doc,
+            )
             gaps_created += 1
 
         job.stats = {**job.stats, "gaps_created": gaps_created}

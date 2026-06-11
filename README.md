@@ -51,6 +51,14 @@ agents/        Multi-agent orchestration (Etapa 5)
   runner.py    run lifecycle (start/resume, HITL pause), run metrics
   views.py     DRF endpoints (runs create/list/detail, resume)
   tests/
+evaluation/    Evaluation harness (Etapa 6)
+  metrics.py   tie-safe rank correlation (scipy), precision/recall, MAP, nDCG
+  strategies.py  ranking strategies: full system + baselines/ablations
+  services.py  evaluate_job: descriptive divergence + label-gated quality
+  models.py    ExpertLabel (ground truth), EvaluationRun (persisted metrics)
+  management/commands/  evaluate_job
+  views.py     DRF endpoints (run, runs list/detail, labels upsert/list)
+  tests/
 ```
 
 ## Ingestion layer
@@ -149,6 +157,56 @@ curl -XPOST http://localhost:8000/api/agents/runs/ \
 - **Facts vs. inferred** — `extracted_facts` (verbatim corpus quotes) are kept distinct from the `inferred` opportunity (LLM `summary`/`rationale`) so a reviewer can tell apart what the corpus states from what the system proposes.
 - **Operational metrics** (paper §VIII.B) — the report's `metrics` block reports `runtime_seconds`, gap/assessment/ranked counts, abstained count, and the preserved per-stage `pipeline_stats`. Run-level metrics (`runtime_seconds`, `stages_completed`) are also on the agent-run payload. LLM token cost is not tracked yet and is omitted rather than estimated.
 
+## Evaluation harness (Etapa 6)
+
+The sixth module is the **evaluation harness** (paper Section VIII). It does not
+change the pipeline; it measures it. Given a successful `GapDetectionJob`, it
+re-ranks the same gaps under several strategies and reports how they compare,
+splitting the output into two honestly separated parts:
+
+- **descriptive** (no labels needed) — how far each baseline/ablation diverges
+  from the full system, via tie-corrected rank correlation over all gaps. A run
+  with no expert labels still returns this instead of zeros that look like failure.
+- **quality** (needs expert labels) — rank correlation against expert relevance
+  (Spearman / Kendall τ, paper Section VIII.B) plus `precision@k`, `recall@k`,
+  `MAP`, and `nDCG@k`, computed over the labeled subset only.
+
+**Strategies compared (paper Section VIII.C):**
+
+- `full_system` — the system under test (real prioritizer weighting).
+- `retrieval_only` — *proxy* for the retrieval-only baseline: rank detected gaps
+  by raw corpus support (a true retrieval baseline produces no gaps at all).
+- `no_feasibility` — ablation: the real prioritizer with the feasibility term
+  removed and remaining weights renormalised.
+- `no_prioritization` — ablation: the gap-detection output order (by rarity).
+- `single_agent` — single-prompt LLM baseline, **deferred** (needs an LLM call);
+  surfaced under `deferred_strategies`, not silently dropped.
+
+Correlations use `scipy.stats` (tie-corrected Spearman / Kendall τ-b) because the
+scores are tie-heavy by construction; the naive textbook formulas are wrong with
+ties. Undefined metrics serialize as `null`, never `nan`.
+
+**Expert ground truth.** `ExpertLabel` stores a domain expert's graded relevance
+(1–5) plus `plausible` / `novel` / `trivial` flags per gap; several evaluators
+can label the same gap and the service aggregates across them. The "relevant set"
+for precision/recall is explicit and configurable (default: mean relevance ≥ 4
+and not predominantly trivial).
+
+```bash
+# CLI: print the metrics table for a job
+uv run python manage.py evaluate_job 7 --k 5 10
+
+# REST: compute + persist a run
+curl -XPOST http://localhost:8000/api/evaluation/run/ \
+  -H 'Content-Type: application/json' \
+  -d '{"gap_detection_job_id": 7}'
+
+# REST: upsert expert labels (attributed to the authenticated user)
+curl -XPOST http://localhost:8000/api/evaluation/labels/ \
+  -H 'Content-Type: application/json' \
+  -d '{"labels": [{"gap_id": 12, "relevance": 5, "is_plausible": true}]}'
+```
+
 ## API
 
 | Method | Path | Purpose |
@@ -177,6 +235,11 @@ curl -XPOST http://localhost:8000/api/agents/runs/ \
 | GET    | `/api/agents/runs/`                       | List agent runs for a project (filter by `project_id`) |
 | GET    | `/api/agents/runs/{id}/`                  | Run status, stats, `pending_review`, and operational `metrics` |
 | POST   | `/api/agents/runs/{id}/resume/`           | Resume a run paused at a HITL node with a human decision (202) |
+| POST   | `/api/evaluation/run/`                    | Compute + persist the evaluation metrics table for a GapDetectionJob |
+| GET    | `/api/evaluation/runs/`                   | List evaluation runs for a job (`gap_detection_job_id`) |
+| GET    | `/api/evaluation/runs/{id}/`              | Full stored metrics table for one evaluation run |
+| POST   | `/api/evaluation/labels/`                 | Upsert expert labels for gaps (attributed to the caller) |
+| GET    | `/api/evaluation/labels/`                 | List expert labels for a job (`gap_detection_job_id`) |
 | GET    | `/api/docs/`                              | Swagger UI |
 | GET    | `/api/redoc/`                             | ReDoc |
 | GET    | `/api/schema/`                            | OpenAPI schema |
@@ -272,14 +335,17 @@ uv run python manage.py test ingestion      # ingestion only
 uv run python manage.py test mapping        # mapping only
 uv run python manage.py test gaps           # gaps only
 uv run python manage.py test feasibility    # feasibility only
+uv run python manage.py test evaluation     # evaluation harness only
 ```
 
 Mapping, gap-detection, and feasibility tests mock the heavy collaborators — embedder/clusterer fakes for mapping, fake Ollama clients for LLM calls, and `httpx.MockTransport` for HTTP clients. Nothing in the suite needs Ollama, GitHub, Hugging Face, or a real ML model loaded.
 
 ## Roadmap
 
-Ingestion, mapping, gap detection, feasibility assessment, and the multi-agent orchestration layer (including the auditable explanation report and HITL review) are all in place. Remaining directions:
+Ingestion, mapping, gap detection, feasibility assessment, the multi-agent orchestration layer (including the auditable explanation report and HITL review), and the evaluation harness (baselines, ablations, and ranking-correlation metrics against expert-labeled ground truth) are all in place. Remaining directions:
 
+- Running the actual evaluation **study** on a bounded corpus with real expert labels (the harness is built; the case study itself is data collection, paper §VIII.C / §X)
+- The `single_agent` single-prompt LLM baseline (currently a deferred strategy in the harness)
+- Extraction/retrieval precision-recall against gold entities (paper §VIII.B names these as separate subtasks; the harness currently covers ranking and gap quality)
 - Semantic deduplication on top of the existing dedup layers
 - LLM token-cost accounting surfaced through the run metrics
-- Evaluation study (paper §VIII.C): baselines, ablations, and ranking-correlation against expert-labeled ground truth

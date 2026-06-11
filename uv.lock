@@ -2306,6 +2306,7 @@ dependencies = [
     { name = "psycopg-pool" },
     { name = "rapidfuzz" },
     { name = "redis" },
+    { name = "scipy" },
     { name = "sentence-transformers" },
     { name = "tenacity" },
 ]
@@ -2342,6 +2343,7 @@ requires-dist = [
     { name = "psycopg-pool", specifier = ">=3.2" },
     { name = "rapidfuzz", specifier = ">=3.14.5" },
     { name = "redis", specifier = ">=7.4.0" },
+    { name = "scipy", specifier = ">=1.16" },
     { name = "sentence-transformers", specifier = ">=3.3.1" },
     { name = "tenacity", specifier = ">=9.1.4" },
 ]

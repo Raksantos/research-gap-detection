@@ -65,6 +65,30 @@ class SearchViewTests(TestCase):
         doc = Document.objects.get(doi="10.1/xyz")
         assert list(doc.projects.all()) == [self.project]
 
+    def test_persist_writes_and_preserves_citation_count(self):
+        from ingestion.services import _persist
+
+        doc = NormalizedDocument(
+            source="openalex",
+            external_id="W1",
+            title="A",
+            abstract="x" * 50,
+            citation_count=42,
+        )
+        _persist([doc], self.project)
+        stored = Document.objects.get(source="openalex", external_id="W1")
+        self.assertEqual(stored.citation_count, 42)
+
+        # A later source that omits citations must not clobber the stored count.
+        no_cite = NormalizedDocument(
+            source="arxiv", external_id="W1", title="A", citation_count=None
+        )
+        # Same (source, external_id) key as above to force an update path.
+        no_cite.source = "openalex"
+        _persist([no_cite], self.project)
+        stored.refresh_from_db()
+        self.assertEqual(stored.citation_count, 42)
+
     def test_search_validates_query(self):
         resp = self.client.post(
             reverse("ingestion-search"),

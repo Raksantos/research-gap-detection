@@ -11,6 +11,9 @@ class Document(models.Model):
     doi = models.CharField(max_length=255, null=True, blank=True, db_index=True)
     keywords = models.JSONField(default=list, blank=True)
     url = models.URLField(max_length=1000, null=True, blank=True)
+    # Citation count from the source (paper Section III.B); null when no source
+    # reported one. Feeds the citation-based relevance signal in prioritization.
+    citation_count = models.IntegerField(null=True, blank=True)
     sources = models.JSONField(default=list, blank=True)
     raw = models.JSONField(null=True, blank=True)
 

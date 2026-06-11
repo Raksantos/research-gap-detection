@@ -46,7 +46,15 @@ def _merge(
         year=primary.year or other.year,
         doi=primary.doi or other.doi,
         keywords=merged_keywords,
+        citation_count=_max_citations(primary.citation_count, other.citation_count),
     )
+
+
+def _max_citations(a: int | None, b: int | None) -> int | None:
+    """Keep the higher citation count across merged duplicates; None if neither
+    source reported one."""
+    counts = [c for c in (a, b) if c is not None]
+    return max(counts) if counts else None
 
 
 def deduplicate(

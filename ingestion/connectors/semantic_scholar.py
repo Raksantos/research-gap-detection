@@ -17,7 +17,7 @@ from ingestion.normalization import (
 )
 
 S2_SEARCH_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
-S2_FIELDS = "title,abstract,authors,year,externalIds,url,fieldsOfStudy"
+S2_FIELDS = "title,abstract,authors,year,externalIds,url,fieldsOfStudy,citationCount"
 S2_MAX_PER_REQUEST = 100
 # The relevance-search endpoint refuses paging past this offset.
 S2_MAX_OFFSET = 1000
@@ -95,4 +95,5 @@ class SemanticScholarConnector(Connector):
             doi=doi,
             keywords=keywords,
             url=raw.get("url"),
+            citation_count=raw.get("citationCount"),
         )

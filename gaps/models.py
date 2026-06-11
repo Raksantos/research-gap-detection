@@ -72,6 +72,10 @@ class Gap(models.Model):
     )
     rarity_score = models.FloatField(default=0.0)
     support_count = models.IntegerField(default=0)
+    # Mean citation count over the gap's support documents that report one
+    # (0.0 when none do). A research-relevance signal for prioritization
+    # (paper Section IV.B.4); kept raw and auditable, normalised at ranking time.
+    mean_citations = models.FloatField(default=0.0)
     summary = models.TextField(blank=True, default="")
     rationale = models.TextField(blank=True, default="")
     priority_rank = models.PositiveIntegerField(null=True, blank=True)

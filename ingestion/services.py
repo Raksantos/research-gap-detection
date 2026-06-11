@@ -109,6 +109,11 @@ def _persist(
         defaults.pop("source")
         defaults.pop("external_id")
         update_defaults = {**defaults, "abstract": doc.abstract or ""}
+        # Don't let a source that omits citations (arXiv, ACL) clobber a count an
+        # earlier source already recorded for the same work; only write it when
+        # this source actually reported one.
+        if doc.citation_count is None:
+            update_defaults.pop("citation_count", None)
         obj, created = Document.objects.update_or_create(
             source=doc.source,
             external_id=doc.external_id,
