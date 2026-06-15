@@ -8,7 +8,7 @@ services:
       - -c
       - |
         python manage.py migrate
-        gunicorn -b 0.0.0.0:8000 core.wsgi:application --workers 3 --timeout 120
+        gunicorn -b 0.0.0.0:8000 core.wsgi:application --workers 3 --timeout 120 --no-control-socket
     volumes:
       - .:/app
       - app_venv:/app/.venv

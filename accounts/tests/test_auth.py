@@ -33,6 +33,26 @@ class AuthFlowTests(TestCase):
         )
         self.assertEqual(resp.status_code, 400)
 
+    def test_register_normalizes_username_case(self):
+        resp = self.client.post(
+            reverse("auth-register"),
+            data={"username": "Rodrigo", "password": "s3cret-pass"},
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.json()["username"], "rodrigo")
+        # The normalized name is what a (case-sensitive) login will look up.
+        self.assertTrue(User.objects.filter(username="rodrigo").exists())
+
+    def test_register_rejects_case_insensitive_duplicate(self):
+        User.objects.create_user(username="rodrigo", password="s3cret-pass")
+        resp = self.client.post(
+            reverse("auth-register"),
+            data={"username": "Rodrigo", "password": "another-pass"},
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 400)
+
     def test_register_rejects_short_password(self):
         resp = self.client.post(
             reverse("auth-register"),
