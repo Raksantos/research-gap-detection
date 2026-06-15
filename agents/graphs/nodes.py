@@ -10,17 +10,40 @@ from agents.graphs.state import OrchestrationState
 
 def mapping_node(state: OrchestrationState) -> dict:
     from agents.tools_research import run_mapping
+    from mapping.models import MappingJob
 
-    return {"stats": {"mapping": run_mapping(state["mapping_job_id"])}}
+    job_id = state.get("mapping_job_id")
+    if job_id is None:
+        # Self-create over the whole project corpus (empty filter = all docs)
+        # so the graph runs end-to-end without a pre-made mapping job.
+        job = MappingJob.objects.create(
+            project_id=state["project_id"],
+            status=MappingJob.Status.PENDING,
+            document_filter={},
+        )
+        job_id = job.id
+
+    stats = run_mapping(job_id)
+    return {"mapping_job_id": job_id, "stats": {"mapping": stats}}
 
 
 def gap_detection_node(state: OrchestrationState) -> dict:
     from agents.tools_research import run_gap_detection
+    from gaps.models import GapDetectionJob
+    from mapping.models import MappingJob
 
-    summary = run_gap_detection(
-        state["gap_detection_job_id"], max_gaps=state.get("max_gaps")
-    )
-    return {"stats": {"gap_detection": summary}}
+    job_id = state.get("gap_detection_job_id")
+    if job_id is None:
+        mapping_job = MappingJob.objects.get(pk=state["mapping_job_id"])
+        job = GapDetectionJob.objects.create(
+            project=mapping_job.project,
+            mapping_job=mapping_job,
+            status=GapDetectionJob.Status.PENDING,
+        )
+        job_id = job.id
+
+    summary = run_gap_detection(job_id, max_gaps=state.get("max_gaps"))
+    return {"gap_detection_job_id": job_id, "stats": {"gap_detection": summary}}
 
 
 def gap_approval_node(state: OrchestrationState) -> dict:

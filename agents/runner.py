@@ -78,6 +78,7 @@ def _config(run: AgentRun) -> dict:
 def _initial_state(run: AgentRun) -> dict:
     cfg = run.config or {}
     return {
+        "project_id": run.project_id,
         "mapping_job_id": cfg.get("mapping_job_id"),
         "gap_detection_job_id": cfg.get("gap_detection_job_id"),
         "max_gaps": cfg.get("max_gaps"),
@@ -109,8 +110,18 @@ def _drive(run: AgentRun, graph: Any, graph_input: Any) -> AgentRun:
     run.status = AgentRun.Status.SUCCESS
     run.current_node = ""
     run.stats = result.get("stats", {})
+    # Bridge to the gap job the graph produced so the UI can link to its gaps
+    # and report. None for the feasibility-only graph, which takes the id in.
+    run.related_job_id = result.get("gap_detection_job_id") or run.related_job_id
     run.finished_at = timezone.now()
     run.save(
-        update_fields=["status", "current_node", "stats", "finished_at", "updated_at"]
+        update_fields=[
+            "status",
+            "current_node",
+            "stats",
+            "related_job_id",
+            "finished_at",
+            "updated_at",
+        ]
     )
     return run
