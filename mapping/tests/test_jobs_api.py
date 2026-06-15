@@ -47,7 +47,7 @@ class RunMappingEndpointTests(TestCase):
         ):
             resp = self.client.post(
                 reverse("mapping-run"),
-                {"project_id": self.project.id, "source": "arxiv", "limit": 10},
+                {"project_id": self.project.id, "sources": ["arxiv"], "limit": 10},
                 format="json",
             )
 
@@ -57,7 +57,7 @@ class RunMappingEndpointTests(TestCase):
 
         job = MappingJob.objects.get(pk=job_id)
         self.assertEqual(job.status, MappingJob.Status.SUCCESS)  # eager
-        self.assertEqual(job.document_filter["source"], "arxiv")
+        self.assertEqual(job.document_filter["sources"], ["arxiv"])
 
     def test_validates_negative_limit(self):
         resp = self.client.post(

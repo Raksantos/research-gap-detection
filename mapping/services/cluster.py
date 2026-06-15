@@ -57,10 +57,18 @@ class BERTopicClusterer:
     ) -> ClusteringResult:
         import numpy as np
         from bertopic import BERTopic
+        from sklearn.feature_extraction.text import CountVectorizer
 
+        # Topic labels/keywords come from a c-TF-IDF count over the cluster's
+        # documents. Without stop-word removal the top terms are dominated by
+        # "the/and/to/of"; the (1, 2) ngram range also surfaces multi-word terms
+        # like "machine learning". This only shapes the representation, not the
+        # embedding-based clustering itself.
+        vectorizer = CountVectorizer(stop_words="english", ngram_range=(1, 2))
         model = BERTopic(
             min_topic_size=self.min_topic_size,
             top_n_words=self.top_n_words,
+            vectorizer_model=vectorizer,
             calculate_probabilities=False,
             verbose=False,
         )
