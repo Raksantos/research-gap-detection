@@ -19,6 +19,12 @@ class OrchestrationState(TypedDict, total=False):
 
     # Owning project; required so mapping/gap stages can self-create their job.
     project_id: int | None
+    # Query-driven ingestion (end_to_end only); when set, the run ingests first
+    # and scopes the map to the resulting documents.
+    query: str | None
+    sources: list[str] | None
+    limit: int | None
+    ingested_document_ids: list[int] | None
     mapping_job_id: int | None
     gap_detection_job_id: int | None
     max_gaps: int | None

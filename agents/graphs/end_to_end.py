@@ -9,6 +9,7 @@ from agents.graphs.nodes import (
     feasibility_node,
     gap_approval_node,
     gap_detection_node,
+    ingestion_node,
     mapping_node,
     prioritize_node,
 )
@@ -16,21 +17,25 @@ from agents.graphs.state import OrchestrationState
 
 
 def build_end_to_end_graph(checkpointer: Any | None = None):
-    """mapping -> gap_detection -> [HITL gap_approval] -> feasibility ->
-    prioritize -> explanation.
+    """[ingestion] -> mapping -> gap_detection -> [HITL gap_approval] ->
+    feasibility -> prioritize -> explanation.
 
-    The gap_approval node pauses for human review when `hitl.gap_approval` is
-    set in the run state; otherwise it passes through. Pausing requires a
-    checkpointer. The terminal explanation node assembles the auditable report.
+    The ingestion node is a no-op unless a `query` is supplied, in which case
+    the run ingests first and scopes the map to those documents. The
+    gap_approval node pauses for human review when `hitl.gap_approval` is set in
+    the run state; otherwise it passes through. Pausing requires a checkpointer.
+    The terminal explanation node assembles the auditable report.
     """
     graph = StateGraph(OrchestrationState)
+    graph.add_node("ingestion", ingestion_node)
     graph.add_node("mapping", mapping_node)
     graph.add_node("gap_detection", gap_detection_node)
     graph.add_node("gap_approval", gap_approval_node)
     graph.add_node("feasibility", feasibility_node)
     graph.add_node("prioritize", prioritize_node)
     graph.add_node("explanation", explanation_node)
-    graph.add_edge(START, "mapping")
+    graph.add_edge(START, "ingestion")
+    graph.add_edge("ingestion", "mapping")
     graph.add_edge("mapping", "gap_detection")
     graph.add_edge("gap_detection", "gap_approval")
     graph.add_edge("gap_approval", "feasibility")

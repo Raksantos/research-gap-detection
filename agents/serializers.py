@@ -25,6 +25,12 @@ class AgentRunSerializer(serializers.Serializer):
     stats = serializers.JSONField()
     error = serializers.CharField(allow_blank=True)
     related_job_id = serializers.IntegerField(allow_null=True)
+    mapping_job_id = serializers.IntegerField(allow_null=True)
+    gap_detection_job_id = serializers.IntegerField(allow_null=True)
+    # Live stats of the sub-jobs (only while the run is active) so the UI can
+    # show per-stage progress; null for terminal runs (use `stats`).
+    mapping_stats = serializers.JSONField(allow_null=True)
+    gap_detection_stats = serializers.JSONField(allow_null=True)
     pending_review = serializers.JSONField(allow_null=True)
     metrics = serializers.JSONField()
     created_at = serializers.DateTimeField()

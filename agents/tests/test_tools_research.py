@@ -54,6 +54,7 @@ class BuildResearchToolsTests(SimpleTestCase):
                 "run_explanation",
                 "run_feasibility",
                 "run_gap_detection",
+                "run_ingestion",
                 "run_mapping",
                 "run_prioritization",
             ],

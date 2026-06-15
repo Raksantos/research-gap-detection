@@ -5,6 +5,53 @@ from typing import Any
 from agents.tools import ToolRegistry
 
 
+def run_ingestion(
+    project_id: int,
+    query: str,
+    sources: list[str] | None = None,
+    limit: int | None = None,
+) -> dict[str, Any]:
+    """Ingest a query's results into the project corpus and return the ids of
+    the Documents that match the query, so the mapping run can be scoped to
+    exactly this query (the project corpus is cumulative across runs).
+
+    Resolved by (source, external_id) of the returned documents rather than the
+    ingestion-job link, because persistence only tags the *first* job to pull a
+    document in — overlapping docs from earlier queries would be missed.
+    """
+    from django.db.models import Q
+
+    from ingestion.models import Document
+    from ingestion.services import DEFAULT_LIMIT, DEFAULT_SOURCES, SearchRequest, run_search
+    from projects.models import Project
+
+    project = Project.objects.get(pk=project_id)
+    req = SearchRequest(
+        query=query,
+        project=project,
+        sources=list(sources) if sources else list(DEFAULT_SOURCES),
+        limit=limit or DEFAULT_LIMIT,
+        persist=True,
+    )
+    result = run_search(req)
+
+    keys = {(d.source, d.external_id) for d in result.documents}
+    document_ids: list[int] = []
+    if keys:
+        q = Q()
+        for source, external_id in keys:
+            q |= Q(source=source, external_id=external_id)
+        document_ids = list(
+            Document.objects.filter(q).values_list("id", flat=True)
+        )
+
+    return {
+        "persisted": result.persisted,
+        "per_source_counts": result.per_source_counts,
+        "document_ids": document_ids,
+    }
+
+
 def run_mapping(mapping_job_id: int) -> dict[str, Any]:
     """Run the research-space mapping pipeline for an existing mapping job:
     embed documents, cluster topics, extract entities (methods/datasets/tasks),
@@ -73,6 +120,7 @@ def run_explanation(gap_detection_job_id: int) -> dict[str, Any]:
 def build_research_tools() -> ToolRegistry:
     """A registry of the deterministic pipelines exposed as agent tools."""
     registry = ToolRegistry()
+    registry.add_function(run_ingestion)
     registry.add_function(run_mapping)
     registry.add_function(run_gap_detection)
     registry.add_function(run_feasibility)

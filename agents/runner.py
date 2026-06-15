@@ -79,6 +79,9 @@ def _initial_state(run: AgentRun) -> dict:
     cfg = run.config or {}
     return {
         "project_id": run.project_id,
+        "query": cfg.get("query"),
+        "sources": cfg.get("sources"),
+        "limit": cfg.get("limit"),
         "mapping_job_id": cfg.get("mapping_job_id"),
         "gap_detection_job_id": cfg.get("gap_detection_job_id"),
         "max_gaps": cfg.get("max_gaps"),
@@ -87,9 +90,38 @@ def _initial_state(run: AgentRun) -> dict:
     }
 
 
+def _persist_node_progress(run: AgentRun, node_name: str, update: dict) -> None:
+    """Persist incremental progress after a graph node so the UI can follow the
+    run live: current stage, created sub-job ids, and per-stage stats as they
+    land (instead of only at the end of a ~minutes-long run)."""
+    fields = ["current_node", "updated_at"]
+    run.current_node = node_name
+    update = update or {}
+    if update.get("mapping_job_id") is not None:
+        run.mapping_job_id = update["mapping_job_id"]
+        fields.append("mapping_job_id")
+    if update.get("gap_detection_job_id") is not None:
+        run.gap_detection_job_id = update["gap_detection_job_id"]
+        fields.append("gap_detection_job_id")
+    if update.get("stats"):
+        run.stats = {**(run.stats or {}), **update["stats"]}
+        fields.append("stats")
+    run.save(update_fields=fields)
+
+
 def _drive(run: AgentRun, graph: Any, graph_input: Any) -> AgentRun:
+    # Stream node-by-node (instead of one blocking invoke) so progress is
+    # persisted mid-run; the UI polls the run and follows the stepper.
+    interrupt_value = None
     try:
-        result = graph.invoke(graph_input, config=_config(run))
+        for chunk in graph.stream(
+            graph_input, config=_config(run), stream_mode="updates"
+        ):
+            if "__interrupt__" in chunk:
+                interrupt_value = chunk["__interrupt__"]
+                continue
+            for node_name, update in chunk.items():
+                _persist_node_progress(run, node_name, update)
     except Exception as exc:
         run.status = AgentRun.Status.FAILED
         run.error = str(exc)
@@ -97,9 +129,8 @@ def _drive(run: AgentRun, graph: Any, graph_input: Any) -> AgentRun:
         run.save(update_fields=["status", "error", "finished_at", "updated_at"])
         raise
 
-    interrupts = result.get("__interrupt__")
-    if interrupts:
-        payload = interrupts[0].value
+    if interrupt_value:
+        payload = interrupt_value[0].value
         node = payload.get("node", "") if isinstance(payload, dict) else ""
         run.status = AgentRun.Status.AWAITING_HUMAN_REVIEW
         run.current_node = node
@@ -107,12 +138,18 @@ def _drive(run: AgentRun, graph: Any, graph_input: Any) -> AgentRun:
         AgentHumanReview.objects.create(run=run, node=node, payload_in=payload)
         return run
 
+    # Authoritative final state from the checkpointer (fully merged stats).
+    final = graph.get_state(_config(run)).values
     run.status = AgentRun.Status.SUCCESS
     run.current_node = ""
-    run.stats = result.get("stats", {})
+    run.stats = final.get("stats", {})
     # Bridge to the gap job the graph produced so the UI can link to its gaps
     # and report. None for the feasibility-only graph, which takes the id in.
-    run.related_job_id = result.get("gap_detection_job_id") or run.related_job_id
+    run.related_job_id = final.get("gap_detection_job_id") or run.related_job_id
+    run.mapping_job_id = final.get("mapping_job_id") or run.mapping_job_id
+    run.gap_detection_job_id = (
+        final.get("gap_detection_job_id") or run.gap_detection_job_id
+    )
     run.finished_at = timezone.now()
     run.save(
         update_fields=[
@@ -120,6 +157,8 @@ def _drive(run: AgentRun, graph: Any, graph_input: Any) -> AgentRun:
             "current_node",
             "stats",
             "related_job_id",
+            "mapping_job_id",
+            "gap_detection_job_id",
             "finished_at",
             "updated_at",
         ]

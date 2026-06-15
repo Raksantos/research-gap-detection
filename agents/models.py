@@ -52,6 +52,10 @@ class AgentRun(models.Model):
     # (GapDetectionJob / FeasibilityAssessment). Untyped on purpose — the
     # `graph` field tells you which table to look in.
     related_job_id = models.IntegerField(null=True, blank=True)
+    # Sub-job ids the graph created, published mid-run (before the stage
+    # finishes) so the UI can poll each stage's live progress.
+    mapping_job_id = models.IntegerField(null=True, blank=True)
+    gap_detection_job_id = models.IntegerField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

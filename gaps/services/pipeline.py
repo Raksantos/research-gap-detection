@@ -63,25 +63,39 @@ def resolve_documents(mapping_job: MappingJob) -> list[Document]:
     return list(Document.objects.filter(id__in=doc_ids).order_by("id"))
 
 
+_PROGRESS_EVERY = 5
+
+
 def _classify_documents(
-    documents: Sequence[Document], ollama: OllamaClient
+    documents: Sequence[Document],
+    ollama: OllamaClient,
+    job: GapDetectionJob | None = None,
 ) -> tuple[dict[int, ClassificationResult], int, int]:
     """Run the LLM classifier on every doc; return per-doc result + counters.
 
-    Failures propagate — the pipeline orchestrator will mark the job FAILED.
+    This is the dominant cost (one LLM call per abstract); it writes live
+    progress into `job.stats["progress"]` every few docs so the UI can show
+    "classifying 40/115" instead of a frozen spinner. Failures propagate — the
+    pipeline orchestrator will mark the job FAILED.
     """
     results: dict[int, ClassificationResult] = {}
     calls = 0
     cache_hits = 0
-    for doc in documents:
-        if not doc.abstract:
-            continue
-        result = ollama.classify_abstract(doc.title or "", doc.abstract)
-        results[doc.id] = result
-        if result.cached:
-            cache_hits += 1
-        else:
-            calls += 1
+    total = len(documents)
+    for i, doc in enumerate(documents, 1):
+        if doc.abstract:
+            result = ollama.classify_abstract(doc.title or "", doc.abstract)
+            results[doc.id] = result
+            if result.cached:
+                cache_hits += 1
+            else:
+                calls += 1
+        if job is not None and (i % _PROGRESS_EVERY == 0 or i == total):
+            job.stats = {
+                **(job.stats or {}),
+                "progress": {"stage": "classifying", "done": i, "total": total},
+            }
+            job.save(update_fields=["stats"])
     return results, calls, cache_hits
 
 
@@ -277,7 +291,7 @@ def run_gap_detection_pipeline(
         regex_hits = extract(documents)
         regex_by_doc = _regex_hits_by_doc(regex_hits)
         classifications, llm_calls, llm_cache_hits = _classify_documents(
-            documents, ollama
+            documents, ollama, job=job
         )
 
         job.stats = {

@@ -22,6 +22,9 @@ def _resolve_documents(
     project_id: int, document_filter: dict[str, Any]
 ) -> list[Document]:
     qs = Document.objects.filter(projects=project_id)
+    document_ids = document_filter.get("document_ids")
+    if document_ids:
+        qs = qs.filter(id__in=document_ids)
     sources = document_filter.get("sources")
     if sources is None:
         # Backward-compat: jobs created before multi-source stored a single

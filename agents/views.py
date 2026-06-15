@@ -20,10 +20,38 @@ from projects.models import Project
 RUN_NOT_FOUND = {"detail": "agent run not found"}
 
 
+_ACTIVE_STATUSES = {
+    AgentRun.Status.PENDING,
+    AgentRun.Status.RUNNING,
+    AgentRun.Status.AWAITING_HUMAN_REVIEW,
+}
+
+
+def _mapping_stats(job_id: int | None) -> dict | None:
+    if job_id is None:
+        return None
+    from mapping.models import MappingJob
+
+    job = MappingJob.objects.filter(pk=job_id).only("status", "stats").first()
+    return {"status": job.status, "stats": job.stats or {}} if job else None
+
+
+def _gap_stats(job_id: int | None) -> dict | None:
+    if job_id is None:
+        return None
+    from gaps.models import GapDetectionJob
+
+    job = GapDetectionJob.objects.filter(pk=job_id).only("status", "stats").first()
+    return {"status": job.status, "stats": job.stats or {}} if job else None
+
+
 def _serialize_run(run: AgentRun) -> dict:
     pending = (
         run.reviews.filter(decided_at__isnull=True).order_by("-created_at").first()
     )
+    # Sub-job stats only while the run is active (keeps history listing cheap;
+    # terminal runs expose their per-stage summaries in `stats`).
+    active = run.status in _ACTIVE_STATUSES
     return {
         "id": run.id,
         "graph": run.graph,
@@ -33,6 +61,10 @@ def _serialize_run(run: AgentRun) -> dict:
         "stats": run.stats or {},
         "error": run.error or "",
         "related_job_id": run.related_job_id,
+        "mapping_job_id": run.mapping_job_id,
+        "gap_detection_job_id": run.gap_detection_job_id,
+        "mapping_stats": _mapping_stats(run.mapping_job_id) if active else None,
+        "gap_detection_stats": _gap_stats(run.gap_detection_job_id) if active else None,
         "pending_review": pending.payload_in if pending is not None else None,
         "metrics": run_metrics(run),
         "created_at": run.created_at,

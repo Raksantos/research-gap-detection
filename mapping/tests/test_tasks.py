@@ -53,6 +53,11 @@ class ResolveDocumentsTests(TestCase):
     def test_legacy_single_source_still_filters(self):
         self.assertEqual(self._sources({"source": "arxiv"}), {"arxiv"})
 
+    def test_filters_by_explicit_document_ids(self):
+        targets = [self.by_source["openalex"].id, self.by_source["arxiv"].id]
+        docs = _resolve_documents(self.project.id, {"document_ids": targets})
+        self.assertEqual({d.id for d in docs}, set(targets))
+
 
 @override_settings(CELERY_TASK_ALWAYS_EAGER=True, CELERY_TASK_EAGER_PROPAGATES=True)
 class RunMappingJobTaskTests(TestCase):
