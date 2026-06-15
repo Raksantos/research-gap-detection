@@ -293,6 +293,52 @@ uv run python manage.py migrate
 uv run python manage.py runserver
 ```
 
+### Hybrid mode: infrastructure in Docker, app on host
+
+The most convenient dev loop keeps only the stateful services in Docker (Postgres, Redis, Ollama — their ports are published on `localhost`) and runs Django + Celery directly on the host. Running as your own user also writes the sentence-transformers / Hugging Face cache under `~/.cache`, sidestepping the permission error the container hits when the read-only `/app` bind mount shadows its cache directory.
+
+> **Note:** the project does **not** auto-load `.env` (no `python-dotenv`). Under Docker, compose injects it via `env_file:`; on the host the variables must come from your shell. The committed `.env` points at Docker hostnames (`db`, `redis`, `ollama`), which don't resolve on the host — override them with `localhost`.
+
+1. Start only the infrastructure:
+
+   ```bash
+   docker compose up -d db redis ollama
+   ```
+
+2. Point the app at the published ports via a host-only `.env.local` (do not commit it):
+
+   ```bash
+   POSTGRES_DB=research_gap
+   POSTGRES_USER=postgres
+   POSTGRES_PASSWORD=postgres
+   POSTGRES_HOST=localhost          # default is "db"; must be localhost on the host
+   POSTGRES_PORT=5432
+   CELERY_BROKER_URL=redis://localhost:6379/0
+   CELERY_RESULT_BACKEND=redis://localhost:6379/0
+   OLLAMA_BASE_URL=http://localhost:11434
+   ```
+
+   Load it into the current shell (`set -a` exports everything sourced):
+
+   ```bash
+   set -a; source .env.local; set +a
+   ```
+
+3. Migrate and run (this talks to the same Postgres the containers use):
+
+   ```bash
+   uv run python manage.py migrate
+   uv run python manage.py runserver
+   ```
+
+4. In a second terminal (with `.env.local` loaded the same way), start the worker:
+
+   ```bash
+   uv run celery -A core worker -l INFO --pool=solo
+   ```
+
+Without `POSTGRES_DB` set, Django falls back to SQLite, and tasks can run in-process with `CELERY_TASK_ALWAYS_EAGER=1` (no Redis or worker needed). If host port 5432 is already taken, remap the published port in `docker-compose.yml` (e.g. `"55432:5432"`) and set `POSTGRES_PORT` to match.
+
 Environment variables (all optional in dev):
 
 - `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`

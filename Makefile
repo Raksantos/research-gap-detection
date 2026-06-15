@@ -53,3 +53,6 @@ restart_project:
 
 restart:
 	make restart_db && sleep 2 && make restart_project
+
+infra:
+	docker compose up -d db redis ollama
