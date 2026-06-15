@@ -7,47 +7,105 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
-        ('gaps', '0003_gap_priority_rank'),
+        ("gaps", "0003_gap_priority_rank"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='EvaluationRun',
+            name="EvaluationRun",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('config', models.JSONField(blank=True, default=dict)),
-                ('metrics', models.JSONField(blank=True, default=dict)),
-                ('total_gaps', models.IntegerField(default=0)),
-                ('labeled_gaps', models.IntegerField(default=0)),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('job', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='evaluation_runs', to='gaps.gapdetectionjob')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("config", models.JSONField(blank=True, default=dict)),
+                ("metrics", models.JSONField(blank=True, default=dict)),
+                ("total_gaps", models.IntegerField(default=0)),
+                ("labeled_gaps", models.IntegerField(default=0)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                (
+                    "job",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="evaluation_runs",
+                        to="gaps.gapdetectionjob",
+                    ),
+                ),
             ],
             options={
-                'indexes': [models.Index(fields=['job', '-created_at'], name='evaluation__job_id_54f53b_idx')],
+                "indexes": [
+                    models.Index(
+                        fields=["job", "-created_at"],
+                        name="evaluation__job_id_54f53b_idx",
+                    )
+                ],
             },
         ),
         migrations.CreateModel(
-            name='ExpertLabel',
+            name="ExpertLabel",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('relevance', models.PositiveSmallIntegerField(validators=[django.core.validators.MinValueValidator(1), django.core.validators.MaxValueValidator(5)])),
-                ('is_plausible', models.BooleanField(default=False)),
-                ('is_novel', models.BooleanField(default=False)),
-                ('is_trivial', models.BooleanField(default=False)),
-                ('notes', models.TextField(blank=True, default='')),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('evaluator', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='expert_labels', to=settings.AUTH_USER_MODEL)),
-                ('gap', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='expert_labels', to='gaps.gap')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "relevance",
+                    models.PositiveSmallIntegerField(
+                        validators=[
+                            django.core.validators.MinValueValidator(1),
+                            django.core.validators.MaxValueValidator(5),
+                        ]
+                    ),
+                ),
+                ("is_plausible", models.BooleanField(default=False)),
+                ("is_novel", models.BooleanField(default=False)),
+                ("is_trivial", models.BooleanField(default=False)),
+                ("notes", models.TextField(blank=True, default="")),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                (
+                    "evaluator",
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="expert_labels",
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
+                (
+                    "gap",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="expert_labels",
+                        to="gaps.gap",
+                    ),
+                ),
             ],
             options={
-                'indexes': [models.Index(fields=['gap'], name='evaluation__gap_id_1fb642_idx')],
-                'constraints': [models.UniqueConstraint(fields=('gap', 'evaluator'), name='uniq_expert_label_per_evaluator')],
+                "indexes": [
+                    models.Index(fields=["gap"], name="evaluation__gap_id_1fb642_idx")
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        fields=("gap", "evaluator"),
+                        name="uniq_expert_label_per_evaluator",
+                    )
+                ],
             },
         ),
     ]

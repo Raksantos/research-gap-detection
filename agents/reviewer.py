@@ -72,8 +72,7 @@ class ReviewerAgent:
             return user
         block = "\n".join(f"- {ex}" for ex in examples)
         return (
-            "Prior review notes on similar drafts (reference only):\n"
-            f"{block}\n\n{user}"
+            f"Prior review notes on similar drafts (reference only):\n{block}\n\n{user}"
         )
 
     def review_feasibility_draft(

@@ -28,7 +28,9 @@ def _has_variance(values: Sequence[float]) -> bool:
     return len(set(values)) > 1
 
 
-def spearman(x: Sequence[float], y: Sequence[float]) -> tuple[float | None, float | None]:
+def spearman(
+    x: Sequence[float], y: Sequence[float]
+) -> tuple[float | None, float | None]:
     """Spearman rank correlation (tie-corrected) and its two-sided p-value."""
     if len(x) != len(y):
         raise ValueError("x and y must have equal length")

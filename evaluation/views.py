@@ -98,7 +98,7 @@ class EvaluationRunsView(APIView):
             )
         try:
             job = _owned_jobs(request).get(pk=int(job_id))
-        except (ValueError, GapDetectionJob.DoesNotExist):
+        except ValueError, GapDetectionJob.DoesNotExist:
             return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
 
         try:
@@ -136,9 +136,7 @@ class EvaluationRunDetailView(APIView):
     )
     def get(self, request: Request, run_id: int) -> Response:
         try:
-            run = EvaluationRun.objects.get(
-                pk=run_id, job__project__owner=request.user
-            )
+            run = EvaluationRun.objects.get(pk=run_id, job__project__owner=request.user)
         except EvaluationRun.DoesNotExist:
             return Response(
                 {"detail": "evaluation run not found"},
@@ -217,7 +215,7 @@ class ExpertLabelsView(APIView):
             )
         try:
             job = _owned_jobs(request).get(pk=int(job_id))
-        except (ValueError, GapDetectionJob.DoesNotExist):
+        except ValueError, GapDetectionJob.DoesNotExist:
             return Response(JOB_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
 
         qs = ExpertLabel.objects.filter(gap__job=job).order_by("gap_id", "id")

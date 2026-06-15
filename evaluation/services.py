@@ -122,9 +122,7 @@ def _quality(
                 str(k): metrics.recall_at_k(ranked, relevant_ids, k) for k in k_values
             },
             "map": metrics.average_precision(ranked, relevant_ids),
-            "ndcg_at": {
-                str(k): metrics.ndcg_at_k(ranked, gains, k) for k in k_values
-            },
+            "ndcg_at": {str(k): metrics.ndcg_at_k(ranked, gains, k) for k in k_values},
         }
     return out
 
@@ -165,9 +163,7 @@ def evaluate_job(
     quality: dict[str, Any] = {}
     quality_note = ""
     if gap_ids and labeled_ids:
-        quality = _quality(
-            score_maps, labels, labeled_ids, relevant_ids, k_values
-        )
+        quality = _quality(score_maps, labels, labeled_ids, relevant_ids, k_values)
     else:
         quality_note = (
             "no expert labels for this job; quality metrics require ground truth"

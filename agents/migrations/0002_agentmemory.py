@@ -8,10 +8,9 @@ from pgvector.django import VectorExtension
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('agents', '0001_initial'),
-        ('projects', '0001_initial'),
+        ("agents", "0001_initial"),
+        ("projects", "0001_initial"),
     ]
 
     operations = [
@@ -19,18 +18,50 @@ class Migration(migrations.Migration):
         # `vector` extension on Postgres before the VectorField column is used.
         VectorExtension(),
         migrations.CreateModel(
-            name='AgentMemory',
+            name="AgentMemory",
             fields=[
-                ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
-                ('scope', models.CharField(choices=[('writer', 'Writer'), ('reviewer', 'Reviewer'), ('researcher', 'Researcher'), ('prioritizer', 'Prioritizer')], max_length=64)),
-                ('content', models.TextField()),
-                ('embedding', pgvector.django.vector.VectorField(dimensions=384)),
-                ('metadata', models.JSONField(blank=True, default=dict)),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('project', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='agent_memories', to='projects.project')),
+                (
+                    "id",
+                    models.UUIDField(
+                        default=uuid.uuid4,
+                        editable=False,
+                        primary_key=True,
+                        serialize=False,
+                    ),
+                ),
+                (
+                    "scope",
+                    models.CharField(
+                        choices=[
+                            ("writer", "Writer"),
+                            ("reviewer", "Reviewer"),
+                            ("researcher", "Researcher"),
+                            ("prioritizer", "Prioritizer"),
+                        ],
+                        max_length=64,
+                    ),
+                ),
+                ("content", models.TextField()),
+                ("embedding", pgvector.django.vector.VectorField(dimensions=384)),
+                ("metadata", models.JSONField(blank=True, default=dict)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                (
+                    "project",
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="agent_memories",
+                        to="projects.project",
+                    ),
+                ),
             ],
             options={
-                'indexes': [models.Index(fields=['scope', 'project'], name='agents_agen_scope_e2e3eb_idx')],
+                "indexes": [
+                    models.Index(
+                        fields=["scope", "project"], name="agents_agen_scope_e2e3eb_idx"
+                    )
+                ],
             },
         ),
     ]

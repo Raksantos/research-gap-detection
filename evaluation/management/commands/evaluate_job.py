@@ -1,7 +1,7 @@
 """Run the evaluation harness for a gap-detection job and print a metrics table.
 
-    uv run python manage.py evaluate_job 7
-    uv run python manage.py evaluate_job 7 --k 5 10 --no-persist
+uv run python manage.py evaluate_job 7
+uv run python manage.py evaluate_job 7 --k 5 10 --no-persist
 """
 
 from __future__ import annotations

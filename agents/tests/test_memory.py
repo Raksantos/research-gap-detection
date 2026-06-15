@@ -33,9 +33,7 @@ class RecallerWiringTests(TestCase):
         gateway, recorder = make_gateway(
             [{"action": "approve", "critique": "ok", "suggested_edits": {}}]
         )
-        agent = ReviewerAgent(
-            gateway, memory_recall=lambda query: ["note A", "note B"]
-        )
+        agent = ReviewerAgent(gateway, memory_recall=lambda query: ["note A", "note B"])
         agent.review_gap_draft(
             summary="s",
             rationale="r",

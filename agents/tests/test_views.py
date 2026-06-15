@@ -16,6 +16,7 @@ from projects.testing import make_project
 def _facade(ret: dict) -> Any:
     def fn(*args: Any, **kwargs: Any) -> dict:
         return ret
+
     return fn
 
 

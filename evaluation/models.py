@@ -15,9 +15,7 @@ class ExpertLabel(models.Model):
     aggregates across evaluators.
     """
 
-    gap = models.ForeignKey(
-        Gap, on_delete=models.CASCADE, related_name="expert_labels"
-    )
+    gap = models.ForeignKey(Gap, on_delete=models.CASCADE, related_name="expert_labels")
     evaluator = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

@@ -196,9 +196,7 @@ def _mean_citations(
     proxy: recent papers accrue fewer regardless of quality (paper Section III.D).
     """
     counts = [
-        citations_by_doc[d]
-        for d in doc_ids
-        if citations_by_doc.get(d) is not None
+        citations_by_doc[d] for d in doc_ids if citations_by_doc.get(d) is not None
     ]
     return sum(counts) / len(counts) if counts else 0.0
 
@@ -312,7 +310,13 @@ def run_gap_detection_pipeline(
                 _quotes_for_summary(rows),
             )
             _persist_gap(
-                job, pair, entity_a, entity_b, rows, summary, gap_type,
+                job,
+                pair,
+                entity_a,
+                entity_b,
+                rows,
+                summary,
+                gap_type,
                 citations_by_doc,
             )
             gaps_created += 1

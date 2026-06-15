@@ -4,15 +4,14 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('gaps', '0003_gap_priority_rank'),
+        ("gaps", "0003_gap_priority_rank"),
     ]
 
     operations = [
         migrations.RenameIndex(
-            model_name='gap',
-            new_name='gaps_gap_job_id_568687_idx',
-            old_name='gaps_gap_job_id_aa1b8b_idx',
+            model_name="gap",
+            new_name="gaps_gap_job_id_568687_idx",
+            old_name="gaps_gap_job_id_aa1b8b_idx",
         ),
     ]

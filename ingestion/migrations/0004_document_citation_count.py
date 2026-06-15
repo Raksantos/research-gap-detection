@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('ingestion', '0003_ingestionjob_params_ingestionjob_project_and_more'),
+        ("ingestion", "0003_ingestionjob_params_ingestionjob_project_and_more"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='document',
-            name='citation_count',
+            model_name="document",
+            name="citation_count",
             field=models.IntegerField(blank=True, null=True),
         ),
     ]

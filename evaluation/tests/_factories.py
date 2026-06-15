@@ -38,7 +38,9 @@ def make_entity(name, type_=Entity.Type.METHOD):
     return Entity.objects.create(type=type_, name=name, normalized_name=name.lower())
 
 
-def make_gap(job, *, rarity, support, feasibility=None, type_=Gap.Type.RARE_COMBINATION):
+def make_gap(
+    job, *, rarity, support, feasibility=None, type_=Gap.Type.RARE_COMBINATION
+):
     gap = Gap.objects.create(
         job=job, type=type_, rarity_score=rarity, support_count=support
     )
@@ -53,7 +55,9 @@ def make_gap(job, *, rarity, support, feasibility=None, type_=Gap.Type.RARE_COMB
     return gap
 
 
-def label_gap(gap, *, relevance, evaluator=None, plausible=True, novel=False, trivial=False):
+def label_gap(
+    gap, *, relevance, evaluator=None, plausible=True, novel=False, trivial=False
+):
     return ExpertLabel.objects.create(
         gap=gap,
         evaluator=evaluator,
