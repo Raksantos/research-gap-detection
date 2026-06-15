@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from ingestion.services import ALL_SOURCES
+
 
 class TopicSerializer(serializers.Serializer):
     id = serializers.IntegerField()
@@ -51,7 +53,13 @@ class CoOccurrencesResponseSerializer(serializers.Serializer):
 
 class RunMappingRequestSerializer(serializers.Serializer):
     project_id = serializers.IntegerField(min_value=1)
-    source = serializers.CharField(required=False, allow_blank=False)
+    # Restrict the mapping run to documents from these sources. Empty/omitted
+    # means "all persisted documents" (no source filter).
+    sources = serializers.ListField(
+        child=serializers.ChoiceField(choices=ALL_SOURCES),
+        required=False,
+        allow_empty=True,
+    )
     limit = serializers.IntegerField(required=False, min_value=1)
     model = serializers.CharField(required=False, allow_blank=False)
     min_topic_size = serializers.IntegerField(required=False, min_value=2)

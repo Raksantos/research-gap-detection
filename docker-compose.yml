@@ -57,7 +57,7 @@ services:
       - "5432:5432"
     volumes:
       - ./data:/data/c1:ro
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql
     environment:
       - POSTGRES_DB=research_gap
       - POSTGRES_USER=postgres

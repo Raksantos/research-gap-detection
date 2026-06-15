@@ -287,7 +287,7 @@ class RunMappingView(APIView):
             project=project,
             status=MappingJob.Status.PENDING,
             document_filter={
-                "source": data.get("source"),
+                "sources": data.get("sources"),
                 "limit": data.get("limit"),
             },
         )

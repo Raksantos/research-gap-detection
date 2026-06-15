@@ -22,9 +22,14 @@ def _resolve_documents(
     project_id: int, document_filter: dict[str, Any]
 ) -> list[Document]:
     qs = Document.objects.filter(projects=project_id)
-    source = document_filter.get("source")
-    if source:
-        qs = qs.filter(source=source)
+    sources = document_filter.get("sources")
+    if sources is None:
+        # Backward-compat: jobs created before multi-source stored a single
+        # "source" string. Treat it as a one-element source filter.
+        legacy = document_filter.get("source")
+        sources = [legacy] if legacy else None
+    if sources:
+        qs = qs.filter(source__in=sources)
     limit = document_filter.get("limit")
     qs = qs.order_by("id")
     if limit:
