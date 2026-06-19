@@ -56,7 +56,7 @@ class RunMappingEndpointTests(TestCase):
         self.assertIsNotNone(job_id)
 
         job = MappingJob.objects.get(pk=job_id)
-        self.assertEqual(job.status, MappingJob.Status.SUCCESS)  # eager
+        self.assertEqual(job.status, MappingJob.Status.SUCCESS)
         self.assertEqual(job.document_filter["sources"], ["arxiv"])
 
     def test_validates_negative_limit(self):

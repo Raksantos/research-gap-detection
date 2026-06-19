@@ -78,7 +78,7 @@ class RunMappingPipelineTests(TestCase):
         self.assertEqual(job.stats["clusters"], 1)
         self.assertEqual(job.stats["clustered_documents"], 2)
         self.assertEqual(job.stats["noise_documents"], 1)
-        self.assertEqual(job.stats["entities_new"], 3)  # BERT, RAG, SQuAD
+        self.assertEqual(job.stats["entities_new"], 3)
         self.assertGreaterEqual(job.stats["links_new"], 4)
         self.assertEqual(job.stats["cooccurrence_edges"], 3)
 
@@ -130,9 +130,7 @@ class RunMappingPipelineTests(TestCase):
         self.assertEqual(job.status, MappingJob.Status.FAILED)
         self.assertIn("clusterer exploded", job.error)
         self.assertIsNotNone(job.finished_at)
-        # embedding still happened before failure
         self.assertEqual(job.stats["embedded"], 3)
-        # no clusters/cooccurrences persisted
         self.assertEqual(Cluster.objects.filter(job=job).count(), 0)
         self.assertEqual(CoOccurrence.objects.filter(job=job).count(), 0)
 

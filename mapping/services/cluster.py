@@ -1,3 +1,11 @@
+"""Topic clustering over document embeddings using BERTopic.
+
+The clusterer groups documents by their embedding vectors and derives a
+human-readable label and keyword list per topic. Stop-word handling and label
+construction are delegated to :mod:`mapping.services.text_utils` so generated
+labels read like ``"Reinforcement Learning"`` rather than function-word noise.
+"""
+
 from __future__ import annotations
 
 import logging
@@ -10,6 +18,11 @@ from django.db import transaction
 from ingestion.models import Document
 from mapping.models import Cluster, DocumentCluster, DocumentEmbedding, MappingJob
 from mapping.services.embed import document_text
+from mapping.services.text_utils import (
+    build_vectorizer,
+    clean_keywords,
+    clean_topic_label,
+)
 
 log = logging.getLogger(__name__)
 
@@ -20,6 +33,8 @@ DEFAULT_MIN_TOPIC_SIZE = 5
 
 @dataclass(slots=True)
 class TopicInfo:
+    """A single topic with its label, keywords, and document count."""
+
     topic_id: int
     label: str
     keywords: list[str]
@@ -28,12 +43,16 @@ class TopicInfo:
 
 @dataclass(slots=True)
 class ClusteringResult:
+    """Outcome of a clustering run: per-document assignments and topic metadata."""
+
     topic_per_doc: list[int]
     topics: dict[int, TopicInfo] = field(default_factory=dict)
     probabilities: list[float] | None = None
 
 
 class Clusterer(Protocol):
+    """Protocol implemented by clustering backends used by the mapping pipeline."""
+
     def fit(
         self,
         texts: Sequence[str],
@@ -42,6 +61,8 @@ class Clusterer(Protocol):
 
 
 class BERTopicClusterer:
+    """Clusterer backed by BERTopic over precomputed embeddings."""
+
     def __init__(
         self,
         min_topic_size: int = DEFAULT_MIN_TOPIC_SIZE,
@@ -55,16 +76,28 @@ class BERTopicClusterer:
         texts: Sequence[str],
         embeddings: Sequence[Sequence[float]],
     ) -> ClusteringResult:
+        """Cluster documents and derive clean labels and keywords per topic.
+
+        Topic labels and keywords come from a c-TF-IDF count over each cluster's
+        documents. The vectorizer from :func:`build_vectorizer` removes stop
+        words before n-grams are formed; this only shapes the topic
+        representation, not the embedding-based clustering itself.
+
+        Args:
+            texts: Document texts aligned with ``embeddings`` by index.
+            embeddings: Embedding vectors aligned with ``texts`` by index.
+
+        Returns:
+            A :class:`ClusteringResult` with per-document topic assignments and
+            cleaned topic metadata.
+
+        Raises:
+            ImportError: If BERTopic, numpy, or scikit-learn is not installed.
+        """
         import numpy as np
         from bertopic import BERTopic
-        from sklearn.feature_extraction.text import CountVectorizer
 
-        # Topic labels/keywords come from a c-TF-IDF count over the cluster's
-        # documents. Without stop-word removal the top terms are dominated by
-        # "the/and/to/of"; the (1, 2) ngram range also surfaces multi-word terms
-        # like "machine learning". This only shapes the representation, not the
-        # embedding-based clustering itself.
-        vectorizer = CountVectorizer(stop_words="english", ngram_range=(1, 2))
+        vectorizer = build_vectorizer(ngram_range=(1, 2))
         model = BERTopic(
             min_topic_size=self.min_topic_size,
             top_n_words=self.top_n_words,
@@ -80,11 +113,11 @@ class BERTopicClusterer:
             if topic_id == NOISE_TOPIC:
                 continue
             terms = model.get_topic(topic_id) or []
-            keywords = [w for w, _ in terms if isinstance(w, str)]
+            raw_keywords = [w for w, _ in terms if isinstance(w, str)]
             topic_info[topic_id] = TopicInfo(
                 topic_id=topic_id,
-                label=str(row.Name),
-                keywords=keywords,
+                label=clean_topic_label(str(row.Name), raw_keywords, topic_id=topic_id),
+                keywords=clean_keywords(raw_keywords),
                 size=int(row.Count),
             )
 
@@ -99,6 +132,20 @@ def cluster_documents(
     documents: Sequence[Document],
     clusterer: Clusterer,
 ) -> list[Cluster]:
+    """Cluster a job's documents and persist the resulting topics.
+
+    Args:
+        job: The mapping job that owns the produced clusters.
+        documents: Documents to cluster; each must have a stored embedding.
+        clusterer: The clustering backend to run.
+
+    Returns:
+        The list of persisted :class:`Cluster` rows.
+
+    Raises:
+        ValueError: If ``documents`` is empty or any document lacks an embedding.
+        RuntimeError: If the clusterer returns a mismatched number of assignments.
+    """
     if not documents:
         raise ValueError("no documents to cluster")
 
@@ -131,6 +178,16 @@ def _persist(
     documents: Sequence[Document],
     result: ClusteringResult,
 ) -> list[Cluster]:
+    """Persist clusters and document memberships for a clustering result.
+
+    Args:
+        job: The mapping job that owns the clusters.
+        documents: Documents aligned with ``result.topic_per_doc`` by index.
+        result: The clustering result to persist.
+
+    Returns:
+        The list of created :class:`Cluster` rows.
+    """
     clusters: dict[int, Cluster] = {}
     for info in result.topics.values():
         clusters[info.topic_id] = Cluster.objects.create(

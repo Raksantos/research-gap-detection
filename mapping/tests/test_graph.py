@@ -28,9 +28,6 @@ class BuildCooccurrencesTests(TestCase):
         self.rag = _entity("RAG")
         self.squad = _entity("SQuAD", Entity.Type.DATASET)
         self.docs = [_doc(i) for i in range(3)]
-        # doc0: BERT + RAG + SQuAD
-        # doc1: BERT + RAG
-        # doc2: BERT
         for e in (self.bert, self.rag, self.squad):
             DocumentEntity.objects.create(document=self.docs[0], entity=e)
         for e in (self.bert, self.rag):
@@ -43,10 +40,6 @@ class BuildCooccurrencesTests(TestCase):
         )
         count = build_cooccurrences(job, self.docs)
 
-        # doc0: (bert,rag), (bert,squad), (rag,squad) → 3 pairs
-        # doc1: (bert,rag) → 1 pair (adds weight)
-        # doc2: solo → 0 pairs
-        # unique edges: (bert,rag)=2, (bert,squad)=1, (rag,squad)=1
         self.assertEqual(count, 3)
         self.assertEqual(CoOccurrence.objects.filter(job=job).count(), 3)
 

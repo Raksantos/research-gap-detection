@@ -53,8 +53,6 @@ class CoOccurrencesResponseSerializer(serializers.Serializer):
 
 class RunMappingRequestSerializer(serializers.Serializer):
     project_id = serializers.IntegerField(min_value=1)
-    # Restrict the mapping run to documents from these sources. Empty/omitted
-    # means "all persisted documents" (no source filter).
     sources = serializers.ListField(
         child=serializers.ChoiceField(choices=ALL_SOURCES),
         required=False,

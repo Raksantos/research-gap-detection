@@ -149,7 +149,6 @@ class EntitiesView(APIView):
             )
         limit = max(1, min(limit, MAX_ENTITY_LIMIT))
 
-        # Rank entities by how many of the project's documents mention them.
         in_corpus = Q(documents__projects=project)
         qs = Entity.objects.filter(in_corpus)
         if entity_type:

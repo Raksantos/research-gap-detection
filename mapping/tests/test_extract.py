@@ -45,9 +45,7 @@ class EntityMatcherTests(TestCase):
         )
 
     def test_respects_word_boundaries(self):
-        # "RAG" should not match inside "dragon"
         self.assertNotIn(Entity.Type.METHOD, self.matcher.match("the dragon flies"))
-        # "F1" should not match inside "F10"
         self.assertNotIn(Entity.Type.METRIC, self.matcher.match("version F10 is out"))
 
     def test_empty_text_returns_empty(self):
@@ -70,7 +68,7 @@ class ExtractServiceTests(TestCase):
 
     def test_creates_entities_and_links(self):
         stats = extract_entities([self.doc], self.matcher)
-        self.assertEqual(stats["new_entities"], 5)  # BERT, RAG, SQuAD, F1, Accuracy
+        self.assertEqual(stats["new_entities"], 5)
         self.assertEqual(stats["new_links"], 5)
         self.assertEqual(
             set(Entity.objects.values_list("normalized_name", flat=True)),
@@ -115,7 +113,6 @@ class EntitiesEndpointTests(TestCase):
         squad = Entity.objects.create(
             type=Entity.Type.DATASET, name="SQuAD", normalized_name="squad"
         )
-        # BERT mentioned in 3 docs, RAG in 1, SQuAD in 2
         for doc in self.docs:
             DocumentEntity.objects.create(document=doc, entity=bert)
         DocumentEntity.objects.create(document=self.docs[0], entity=rag)

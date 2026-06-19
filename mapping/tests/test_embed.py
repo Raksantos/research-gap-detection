@@ -57,7 +57,6 @@ class EmbedDocumentsTests(TestCase):
 
         self.assertEqual(written, 5)
         self.assertEqual(DocumentEmbedding.objects.count(), 5)
-        # 5 docs at batch_size=2 → 3 batches (2, 2, 1)
         self.assertEqual([len(c) for c in embedder.calls], [2, 2, 1])
 
         emb = DocumentEmbedding.objects.get(document=self.docs[0])

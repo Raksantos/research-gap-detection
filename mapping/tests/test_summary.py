@@ -61,7 +61,6 @@ class MappingJobSummaryTests(TestCase):
         self.qa = _entity(Entity.Type.TASK, "QA")
         self.f1 = _entity(Entity.Type.METRIC, "F1")
 
-        # BERT in all 3 in-docs + the out-of-scope doc — but only in-scope should count
         for d in [*self.in_docs, self.out_doc]:
             DocumentEntity.objects.create(document=d, entity=self.bert)
         DocumentEntity.objects.create(document=self.in_docs[0], entity=self.rag)
@@ -94,7 +93,6 @@ class MappingJobSummaryTests(TestCase):
 
         self.assertEqual([t["label"] for t in data["topics"]], ["big", "small"])
 
-        # BERT should be top method with count=3 (NOT 4 — out-of-scope doc excluded)
         methods = {m["name"]: m["document_count"] for m in data["top_methods"]}
         self.assertEqual(methods["BERT"], 3)
         self.assertEqual(methods["RAG"], 2)

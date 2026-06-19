@@ -78,7 +78,7 @@ class ClusterServiceTests(TestCase):
 
         self.assertEqual(len(clusters), 2)
         self.assertEqual(Cluster.objects.filter(job=job).count(), 2)
-        self.assertEqual(DocumentCluster.objects.count(), 3)  # noise skipped
+        self.assertEqual(DocumentCluster.objects.count(), 3)
 
         job.refresh_from_db()
         self.assertEqual(job.status, MappingJob.Status.RUNNING)
@@ -137,7 +137,7 @@ class TopicsEndpointTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.data["job_id"], new.id)
         labels = [t["label"] for t in resp.data["topics"]]
-        self.assertEqual(labels, ["new_big", "new_small"])  # ordered by -size
+        self.assertEqual(labels, ["new_big", "new_small"])
 
     def test_returns_404_when_no_jobs(self):
         resp = self.client.get(
