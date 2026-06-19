@@ -17,10 +17,8 @@ class OrchestrationState(TypedDict, total=False):
     contributes without clobbering earlier stages.
     """
 
-    # Owning project; required so mapping/gap stages can self-create their job.
     project_id: int | None
-    # Query-driven ingestion (end_to_end only); when set, the run ingests first
-    # and scopes the map to the resulting documents.
+    theme: str | None
     query: str | None
     sources: list[str] | None
     limit: int | None
@@ -28,8 +26,6 @@ class OrchestrationState(TypedDict, total=False):
     mapping_job_id: int | None
     gap_detection_job_id: int | None
     max_gaps: int | None
-    # HITL toggles, e.g. {"gap_approval": True}. Default gap_approval is on.
     hitl: dict
-    # Human decision captured at the gap_approval pause (ids to keep).
     approved_gap_ids: list[int] | None
     stats: Annotated[dict, _merge]

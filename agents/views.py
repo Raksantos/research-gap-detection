@@ -49,8 +49,6 @@ def _serialize_run(run: AgentRun) -> dict:
     pending = (
         run.reviews.filter(decided_at__isnull=True).order_by("-created_at").first()
     )
-    # Sub-job stats only while the run is active (keeps history listing cheap;
-    # terminal runs expose their per-stage summaries in `stats`).
     active = run.status in _ACTIVE_STATUSES
     return {
         "id": run.id,

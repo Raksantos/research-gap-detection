@@ -1,28 +1,33 @@
+"""Reviewer agent: critiques Writer drafts and requests rewrites when weak.
+
+The reviewer uses a Chain-of-Thought prompt and validates output against
+:class:`~agents.schemas.ReviewModel`, which coerces an invalid ``action`` to
+``rewrite``. An optional ``memory_recall`` hook injects prior review notes.
+"""
+
 from __future__ import annotations
 
 from typing import Any, Callable, NamedTuple
 
+from agents.guardrails import env_max_tokens
 from agents.llm import LLMGateway
+from agents.prompts import REVIEWER_SYSTEM
+from agents.schemas import ReviewModel
 
 
 REVIEWER_PROMPT_VERSION = "agent-reviewer-v1"
+AGENT_MAX_TOKENS_ENV = "AGENT_LLM_MAX_TOKENS"
 
 MemoryRecall = Callable[[str], list[str]]
 
-_SYSTEM = """You review research-gap drafts for factual grounding and usefulness.
-Given a draft and its source context, return JSON:
-{
-  "action": "approve|rewrite",
-  "critique": "<short critique>",
-  "suggested_edits": {"summary": "...", "rationale": "...", "justification": "..."}
-}
-Approve only when the draft is concrete, grounded in the supplied context, and does not invent unsupported facts. Use rewrite when it is vague, unsupported, or misses important context."""
-
 
 class ReviewResult(NamedTuple):
+    """A review verdict with its reasoning trace."""
+
     action: str
     critique: str
     suggested_edits: dict[str, Any]
+    reasoning: list[str]
     raw: dict[str, Any]
     cached: bool
 
@@ -51,6 +56,19 @@ class ReviewerAgent:
         evidence_quotes: list[str],
         force_refresh: bool = False,
     ) -> ReviewResult:
+        """Review a drafted gap summary against its evidence.
+
+        Args:
+            summary: The draft summary.
+            rationale: The draft rationale.
+            entity_a: First entity name.
+            entity_b: Second entity name.
+            evidence_quotes: The supporting quotes the draft must be grounded in.
+            force_refresh: When ``True``, bypass the cache.
+
+        Returns:
+            A :class:`ReviewResult` with the verdict and reasoning.
+        """
         quotes = "\n".join(f"- {quote}" for quote in evidence_quotes)
         user = (
             f"Entity A: {entity_a}\n"
@@ -64,17 +82,6 @@ class ReviewerAgent:
             kind="agent-reviewer-gap", user=user, force_refresh=force_refresh
         )
 
-    def _with_memory(self, query: str, user: str) -> str:
-        if self.memory_recall is None:
-            return user
-        examples = self.memory_recall(query)[: self.memory_top_k]
-        if not examples:
-            return user
-        block = "\n".join(f"- {ex}" for ex in examples)
-        return (
-            f"Prior review notes on similar drafts (reference only):\n{block}\n\n{user}"
-        )
-
     def review_feasibility_draft(
         self,
         *,
@@ -85,6 +92,19 @@ class ReviewerAgent:
         matched_frameworks: list[dict],
         force_refresh: bool = False,
     ) -> ReviewResult:
+        """Review a drafted feasibility justification against its context.
+
+        Args:
+            justification: The draft justification.
+            scores: Per-dimension and overall feasibility scores.
+            matched_datasets: Datasets cited as context.
+            matched_benchmarks: Benchmarks cited as context.
+            matched_frameworks: Frameworks cited as context.
+            force_refresh: When ``True``, bypass the cache.
+
+        Returns:
+            A :class:`ReviewResult` with the verdict and reasoning.
+        """
         user = (
             f"Draft justification: {justification}\n"
             f"Scores: {scores}\n"
@@ -98,25 +118,55 @@ class ReviewerAgent:
             force_refresh=force_refresh,
         )
 
+    def _with_memory(self, query: str, user: str) -> str:
+        """Prepend prior review notes when a memory recall hook is set.
+
+        Args:
+            query: The recall query.
+            user: The base user prompt.
+
+        Returns:
+            The user prompt, optionally prefixed with recalled review notes.
+        """
+        if self.memory_recall is None:
+            return user
+        examples = self.memory_recall(query)[: self.memory_top_k]
+        if not examples:
+            return user
+        block = "\n".join(f"- {ex}" for ex in examples)
+        return (
+            f"Prior review notes on similar drafts (reference only):\n{block}\n\n{user}"
+        )
+
     def _review(
         self, *, kind: str, user: str, force_refresh: bool = False
     ) -> ReviewResult:
+        """Run the reviewer prompt and normalize the verdict.
+
+        Args:
+            kind: The cache tag for this review family.
+            user: The user prompt.
+            force_refresh: When ``True``, bypass the cache.
+
+        Returns:
+            A :class:`ReviewResult` with a validated, normalized verdict.
+        """
         parsed, cached = self.gateway.chat_json(
             kind=kind,
-            system=_SYSTEM,
+            system=REVIEWER_SYSTEM,
             user=user,
+            schema=ReviewModel,
+            max_tokens=env_max_tokens(AGENT_MAX_TOKENS_ENV),
             force_refresh=force_refresh,
         )
-        action = str(parsed.get("action", "rewrite")).lower()
-        if action not in {"approve", "rewrite"}:
-            action = "rewrite"
         suggested_edits = parsed.get("suggested_edits", {})
         if not isinstance(suggested_edits, dict):
             suggested_edits = {}
         return ReviewResult(
-            action=action,
+            action=str(parsed.get("action", "rewrite")),
             critique=str(parsed.get("critique", "")),
             suggested_edits=suggested_edits,
+            reasoning=list(parsed.get("reasoning_steps", [])),
             raw=parsed,
             cached=cached,
         )

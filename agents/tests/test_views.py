@@ -74,7 +74,6 @@ class AgentRunEndpointTests(TransactionTestCase):
     def test_create_pauses_at_gap_approval_then_resume_completes(self):
         run_id = self._create_run()
 
-        # Eager task already ran and paused at the HITL node.
         detail = self.client.get(reverse("agent-run-detail", args=[run_id]))
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.data["status"], "awaiting_human_review")

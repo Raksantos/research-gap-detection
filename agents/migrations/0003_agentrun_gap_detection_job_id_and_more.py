@@ -4,20 +4,19 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('agents', '0002_agentmemory'),
+        ("agents", "0002_agentmemory"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='agentrun',
-            name='gap_detection_job_id',
+            model_name="agentrun",
+            name="gap_detection_job_id",
             field=models.IntegerField(blank=True, null=True),
         ),
         migrations.AddField(
-            model_name='agentrun',
-            name='mapping_job_id',
+            model_name="agentrun",
+            name="mapping_job_id",
             field=models.IntegerField(blank=True, null=True),
         ),
     ]

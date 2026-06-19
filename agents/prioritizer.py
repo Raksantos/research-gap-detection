@@ -6,14 +6,8 @@ from django.db import transaction
 
 from gaps.models import Gap, GapDetectionJob
 
-# Single source of truth for the prioritization weighting (paper Section IV.B.4:
-# the factors behind the ranking are preserved so the ordering stays auditable).
-# The evaluation harness reuses ``priority_score`` with a modified weight map to
-# build the "without feasibility" ablation rather than reimplementing the formula.
 DEFAULT_WEIGHTS = {"feasibility": 0.55, "rarity": 0.35, "support": 0.10}
 
-# Support is capped so a handful of supporting documents already saturates the
-# term; co-occurrence support beyond this adds no extra priority.
 _SUPPORT_CAP = 5
 
 

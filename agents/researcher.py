@@ -1,9 +1,15 @@
+"""Researcher agent: deterministic, Chain-of-Thought feasibility investigation.
+
+The researcher inspects what resources already exist to act on a gap by running
+three availability checks (datasets, frameworks, benchmarks) in a fixed order.
+Unlike a dynamic ReAct loop, the sequence is deterministic and reproducible; the
+agent's chain of thought is the ordered, human-readable trace of the checks it
+ran and what each returned, captured in ``reasoning_steps``.
+"""
+
 from __future__ import annotations
 
-from typing import Any, NamedTuple
-
-from langgraph.errors import GraphRecursionError
-from langgraph.prebuilt import create_react_agent
+from typing import NamedTuple
 
 from feasibility.services.benchmark_check import assess_benchmark_availability
 from feasibility.services.common import gap_terms
@@ -12,19 +18,28 @@ from feasibility.services.external_clients import GitHubClient, HuggingFaceClien
 from feasibility.services.framework_check import assess_framework_availability
 from gaps.models import Gap
 
-from agents.llm import LLMGateway
-from agents.tools import ToolRegistry
 
+def _format_check(kind: str, score: float, matched: list[dict], failed: bool) -> str:
+    """Render a single availability check as a reasoning-trace line.
 
-RESEARCHER_SYSTEM = """You are a research-feasibility investigator. Given a research gap,
-determine what resources already exist to act on it by calling the availability tools:
-- check_dataset_availability — public datasets
-- check_framework_availability — open-source frameworks / repos
-- check_benchmark_availability — evaluation benchmarks
-Call the tools relevant to the gap, then briefly summarize what you found."""
+    Args:
+        kind: The resource kind checked (``dataset``/``benchmark``/``framework``).
+        score: The availability score in ``[0, 1]``.
+        matched: The matched resource dictionaries.
+        failed: Whether the external lookup failed.
+
+    Returns:
+        A human-readable sentence describing the check and its outcome.
+    """
+    names = ", ".join(str(m.get("name")) for m in matched[:5] if m.get("name"))
+    detail = names or "no matches"
+    suffix = " (external lookup failed)" if failed else ""
+    return f"Checked {kind} availability: score={score:.2f}; {detail}{suffix}."
 
 
 class ResearchResult(NamedTuple):
+    """Aggregated resource-availability outcome for a gap, with a reasoning trace."""
+
     dataset_score: float
     benchmark_score: float
     framework_score: float
@@ -32,17 +47,14 @@ class ResearchResult(NamedTuple):
     matched_benchmarks: list[dict]
     matched_frameworks: list[dict]
     external_lookup_failed: dict[str, bool]
+    reasoning_steps: list[str]
 
 
 class ResearcherAgent:
-    """Investigates resource availability for a gap.
+    """Investigates resource availability for a gap deterministically.
 
-    Two modes share the same gap-aware availability checks:
-    - ``research_gap``: deterministic, always runs all three checks (reliable;
-      used by the orchestration graphs).
-    - ``investigate_gap``: tool-using ReAct agent that *decides* which checks to
-      run, then aggregates their structured outputs. Un-called checks fall back
-      to running deterministically so the result stays complete for downstream.
+    The three checks always run, so the result is complete and reproducible for
+    downstream feasibility scoring.
     """
 
     def __init__(
@@ -50,22 +62,56 @@ class ResearcherAgent:
         *,
         hf: HuggingFaceClient | None = None,
         gh: GitHubClient | None = None,
-        gateway: LLMGateway | None = None,
-        chat_model: Any | None = None,
     ) -> None:
         self.hf = hf or HuggingFaceClient()
         self.gh = gh or GitHubClient()
-        self.gateway = gateway or LLMGateway()
-        self._chat_model = chat_model
 
     def research_gap(self, gap: Gap, *, force_refresh: bool = False) -> ResearchResult:
+        """Run all three availability checks and aggregate the outcome.
+
+        Args:
+            gap: The gap whose resource availability is investigated.
+            force_refresh: When ``True``, bypass external-lookup caches.
+
+        Returns:
+            A :class:`ResearchResult` with per-dimension scores, matched
+            resources, lookup-failure flags, and a CoT ``reasoning_steps`` trace.
+
+        Raises:
+            httpx.HTTPError: If an external client fails without graceful handling.
+        """
+        terms = gap_terms(gap)
+        reasoning = [
+            f"Identified gap terms: {', '.join(terms) if terms else '(none)'}."
+        ]
+
         dataset_score, matched_datasets, dataset_failed = assess_dataset_availability(
             gap, self.hf, force_refresh=force_refresh
         )
+        reasoning.append(
+            _format_check("dataset", dataset_score, matched_datasets, dataset_failed)
+        )
+
         benchmark_score, matched_benchmarks = assess_benchmark_availability(gap)
+        reasoning.append(
+            _format_check("benchmark", benchmark_score, matched_benchmarks, False)
+        )
+
         framework_score, matched_frameworks, framework_failed = (
             assess_framework_availability(gap, self.gh, force_refresh=force_refresh)
         )
+        reasoning.append(
+            _format_check(
+                "framework", framework_score, matched_frameworks, framework_failed
+            )
+        )
+
+        reasoning.append(
+            "Synthesized availability: "
+            f"dataset={dataset_score:.2f}, benchmark={benchmark_score:.2f}, "
+            f"framework={framework_score:.2f}."
+        )
+
         return ResearchResult(
             dataset_score=dataset_score,
             benchmark_score=benchmark_score,
@@ -77,102 +123,5 @@ class ResearcherAgent:
                 "huggingface": dataset_failed,
                 "github": framework_failed,
             },
-        )
-
-    def investigate_gap(
-        self, gap: Gap, *, force_refresh: bool = False, fallback: bool = True
-    ) -> ResearchResult:
-        sink: dict[str, tuple] = {}
-        tools = self._build_tools(gap, sink, force_refresh=force_refresh)
-        graph = create_react_agent(
-            self._model(), tools.as_list(), prompt=RESEARCHER_SYSTEM
-        )
-        user = (
-            "Investigate the resource availability for this research gap.\n"
-            f"Summary: {gap.summary or ''}\n"
-            f"Terms: {', '.join(gap_terms(gap))}\n"
-            "Call the availability tools you judge relevant."
-        )
-        try:
-            graph.invoke(
-                {"messages": [{"role": "user", "content": user}]},
-                config={"recursion_limit": 12},
-            )
-        except GraphRecursionError:
-            pass
-
-        if fallback:
-            self._fill_missing(gap, sink, force_refresh=force_refresh)
-        return self._aggregate(sink)
-
-    def _model(self) -> Any:
-        if self._chat_model is None:
-            self._chat_model = self.gateway.build_agent_chat_model()
-        return self._chat_model
-
-    def _build_tools(
-        self, gap: Gap, sink: dict[str, tuple], *, force_refresh: bool
-    ) -> ToolRegistry:
-        def check_dataset_availability() -> str:
-            """Check whether public datasets exist for this research gap."""
-            score, matched, failed = assess_dataset_availability(
-                gap, self.hf, force_refresh=force_refresh
-            )
-            sink["dataset"] = (score, matched, failed)
-            names = [m.get("name") for m in matched][:5]
-            return f"dataset_score={score}; matched={names}"
-
-        def check_framework_availability() -> str:
-            """Check whether open-source frameworks or repos exist for this gap."""
-            score, matched, failed = assess_framework_availability(
-                gap, self.gh, force_refresh=force_refresh
-            )
-            sink["framework"] = (score, matched, failed)
-            names = [m.get("name") for m in matched][:5]
-            return f"framework_score={score}; matched={names}"
-
-        def check_benchmark_availability() -> str:
-            """Check whether evaluation benchmarks exist for this gap."""
-            score, matched = assess_benchmark_availability(gap)
-            sink["benchmark"] = (score, matched, False)
-            names = [m.get("name") for m in matched][:5]
-            return f"benchmark_score={score}; matched={names}"
-
-        registry = ToolRegistry()
-        registry.add_function(check_dataset_availability)
-        registry.add_function(check_framework_availability)
-        registry.add_function(check_benchmark_availability)
-        return registry
-
-    def _fill_missing(
-        self, gap: Gap, sink: dict[str, tuple], *, force_refresh: bool
-    ) -> None:
-        if "dataset" not in sink:
-            sink["dataset"] = assess_dataset_availability(
-                gap, self.hf, force_refresh=force_refresh
-            )
-        if "framework" not in sink:
-            sink["framework"] = assess_framework_availability(
-                gap, self.gh, force_refresh=force_refresh
-            )
-        if "benchmark" not in sink:
-            score, matched = assess_benchmark_availability(gap)
-            sink["benchmark"] = (score, matched, False)
-
-    @staticmethod
-    def _aggregate(sink: dict[str, tuple]) -> ResearchResult:
-        ds_score, ds_matched, ds_failed = sink.get("dataset", (0.0, [], False))
-        fw_score, fw_matched, fw_failed = sink.get("framework", (0.0, [], False))
-        bm_score, bm_matched, _ = sink.get("benchmark", (0.0, [], False))
-        return ResearchResult(
-            dataset_score=ds_score,
-            benchmark_score=bm_score,
-            framework_score=fw_score,
-            matched_datasets=ds_matched,
-            matched_benchmarks=bm_matched,
-            matched_frameworks=fw_matched,
-            external_lookup_failed={
-                "huggingface": ds_failed,
-                "github": fw_failed,
-            },
+            reasoning_steps=reasoning,
         )

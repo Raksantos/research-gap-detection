@@ -24,12 +24,11 @@ def make_gateway(
 ) -> tuple[LLMGateway, LiteLLMRecorder]:
     """Build an LLMGateway whose LLM calls are served by a recorder.
 
-    Uses ``provider="openai"`` so the gateway routes through ``completion_fn``
-    (the recorder) instead of the Ollama httpx path — no network, no Ollama.
+    The injected ``completion_fn`` (the recorder) replaces ``litellm.completion``
+    so tests run without any network or model.
     """
     recorder = LiteLLMRecorder(payloads)
     gw = LLMGateway(
-        provider="openai",
         model="test-model",
         prompt_version=prompt_version,
         completion_fn=recorder,

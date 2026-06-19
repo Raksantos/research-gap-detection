@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from agents.tools import ToolRegistry
-
 
 def run_ingestion(
     project_id: int,
@@ -22,7 +20,12 @@ def run_ingestion(
     from django.db.models import Q
 
     from ingestion.models import Document
-    from ingestion.services import DEFAULT_LIMIT, DEFAULT_SOURCES, SearchRequest, run_search
+    from ingestion.services import (
+        DEFAULT_LIMIT,
+        DEFAULT_SOURCES,
+        SearchRequest,
+        run_search,
+    )
     from projects.models import Project
 
     project = Project.objects.get(pk=project_id)
@@ -41,9 +44,7 @@ def run_ingestion(
         q = Q()
         for source, external_id in keys:
             q |= Q(source=source, external_id=external_id)
-        document_ids = list(
-            Document.objects.filter(q).values_list("id", flat=True)
-        )
+        document_ids = list(Document.objects.filter(q).values_list("id", flat=True))
 
     return {
         "persisted": result.persisted,
@@ -70,7 +71,9 @@ def run_gap_detection(
     stats."""
     from gaps.tasks import execute_gap_detection_job
 
-    return execute_gap_detection_job(gap_detection_job_id, max_gaps=max_gaps)
+    return execute_gap_detection_job(
+        gap_detection_job_id, max_gaps=max_gaps, use_agents=True
+    )
 
 
 def run_feasibility(
@@ -80,12 +83,12 @@ def run_feasibility(
     dimensions (dataset, benchmark, framework, cost, complexity, maturity).
     Returns the number of gaps assessed."""
     from feasibility.services.pipeline import (
-        build_ollama,
+        build_gateway,
         run_feasibility_assessment,
     )
 
     assessments = run_feasibility_assessment(
-        gap_detection_job_id, max_gaps=max_gaps, ollama=build_ollama(None)
+        gap_detection_job_id, max_gaps=max_gaps, gateway=build_gateway(None)
     )
     return {
         "gap_detection_job_id": gap_detection_job_id,
@@ -115,15 +118,3 @@ def run_explanation(gap_detection_job_id: int) -> dict[str, Any]:
 
     job = GapDetectionJob.objects.get(pk=gap_detection_job_id)
     return report_digest(job)
-
-
-def build_research_tools() -> ToolRegistry:
-    """A registry of the deterministic pipelines exposed as agent tools."""
-    registry = ToolRegistry()
-    registry.add_function(run_ingestion)
-    registry.add_function(run_mapping)
-    registry.add_function(run_gap_detection)
-    registry.add_function(run_feasibility)
-    registry.add_function(run_prioritization)
-    registry.add_function(run_explanation)
-    return registry

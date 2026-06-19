@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import os
+from unittest.mock import patch
+
 from django.test import TestCase
 
 from agents.reviewer import REVIEWER_PROMPT_VERSION, ReviewerAgent
@@ -67,6 +70,7 @@ class ReviewerAgentTests(TestCase):
 
 class ReviewerConstructionTests(TestCase):
     def test_default_gateway_uses_reviewer_prompt_version(self):
-        self.assertEqual(
-            ReviewerAgent().gateway.prompt_version, REVIEWER_PROMPT_VERSION
-        )
+        with patch.dict(os.environ, {"LLM_MODEL": "test-model"}):
+            self.assertEqual(
+                ReviewerAgent().gateway.prompt_version, REVIEWER_PROMPT_VERSION
+            )

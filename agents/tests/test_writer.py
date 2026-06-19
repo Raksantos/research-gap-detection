@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import os
+from unittest.mock import patch
+
 from django.test import TestCase
 
 from agents.tests._helpers import make_gateway
@@ -140,4 +143,7 @@ class WriterCacheSegregationTests(TestCase):
 
 class WriterConstructionTests(TestCase):
     def test_default_gateway_uses_writer_prompt_version(self):
-        self.assertEqual(WriterAgent().gateway.prompt_version, WRITER_PROMPT_VERSION)
+        with patch.dict(os.environ, {"LLM_MODEL": "test-model"}):
+            self.assertEqual(
+                WriterAgent().gateway.prompt_version, WRITER_PROMPT_VERSION
+            )

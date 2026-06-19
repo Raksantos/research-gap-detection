@@ -60,7 +60,7 @@ class HITLRunnerTests(TransactionTestCase):
         )
 
     def test_pauses_at_gap_approval_then_resumes_to_success(self):
-        checkpointer = MemorySaver()  # shared across start + resume
+        checkpointer = MemorySaver()
         p1, p2, p3, p4 = _patch_facades()
 
         with p1, p2, p3, p4:
@@ -106,7 +106,6 @@ class HITLRunnerTests(TransactionTestCase):
         self.run.refresh_from_db()
         self.assertEqual(self.run.status, AgentRun.Status.SUCCESS)
         self.assertEqual(self.run.reviews.count(), 0)
-        # The terminal explanation stage ran on the real gap rows.
         self.assertIn("explanation", self.run.stats)
         self.assertIn("confidence_summary", self.run.stats["explanation"])
 

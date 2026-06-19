@@ -1,3 +1,22 @@
+"""Provider-agnostic LLM gateway.
+
+A single JSON-mode entry point shared by every agent and pipeline. It is backed
+by LiteLLM, so it works with any supported provider: set ``LLM_MODEL`` to a
+LiteLLM model id and supply the matching API key in the environment.
+
+Examples:
+    - OpenAI: ``LLM_MODEL=gpt-4o-mini`` + ``OPENAI_API_KEY``
+    - Anthropic: ``LLM_MODEL=claude-3-5-haiku-latest`` + ``ANTHROPIC_API_KEY``
+    - Google: ``LLM_MODEL=gemini/gemini-1.5-flash`` + ``GEMINI_API_KEY``
+    - Self-hosted / local OpenAI-compatible server (Ollama, vLLM, LM Studio, ...):
+      ``LLM_MODEL=openai/<served-model>`` + ``LLM_API_BASE=<server-url>``
+
+There are no baked-in defaults: ``LLM_MODEL`` must be configured. Responses are
+cached in :class:`~gaps.models.LLMResponseCache` (keyed by model, so two
+providers cannot collide) and support optional output-schema validation and
+token caps.
+"""
+
 from __future__ import annotations
 
 import hashlib
@@ -7,62 +26,56 @@ import os
 from typing import Any, Callable
 
 import litellm
+from pydantic import BaseModel
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from agents.guardrails import env_max_tokens, validate_output
 from gaps.models import LLMResponseCache
-from gaps.services.llm_client import (
-    DEFAULT_BASE_URL,
-    DEFAULT_MODEL,
-    DEFAULT_TIMEOUT_SECONDS,
-    OllamaClient,
-)
-
 
 log = logging.getLogger(__name__)
 
 
-DEFAULT_PROVIDER = "ollama"
 DEFAULT_PROMPT_VERSION = "agents-v1"
+
+LLM_MODEL_ENV = "LLM_MODEL"
+LLM_API_BASE_ENV = "LLM_API_BASE"
+LLM_MAX_TOKENS_ENV = "LLM_MAX_TOKENS"
+LLM_TIMEOUT_ENV = "LLM_TIMEOUT_SECONDS"
 
 
 CompletionFn = Callable[..., Any]
 
 
 class LLMGateway:
-    """Provider-agnostic façade used by the multi-agent stack.
+    """Provider-agnostic LLM client backed by LiteLLM.
 
-    ``provider="ollama"`` (default) delegates to the existing :class:`OllamaClient`
-    so pipelines and tests that rely on its httpx transport hook keep working
-    untouched. Any other provider routes through :func:`litellm.completion`,
-    with cache hits short-circuiting on the same :class:`LLMResponseCache`
-    table that backs the Ollama path.
-
-    Cache keys include the provider so two providers sharing a model name
-    cannot pollute each other's responses.
+    Configure the model with ``LLM_MODEL`` (a LiteLLM model id) and the provider
+    credentials via the environment; LiteLLM resolves them. For a self-hosted or
+    local OpenAI-compatible server, set ``LLM_API_BASE`` to its URL. Every call
+    runs in JSON mode and is cached in :class:`~gaps.models.LLMResponseCache`.
     """
 
     def __init__(
         self,
-        provider: str | None = None,
         model: str | None = None,
-        prompt_version: str = DEFAULT_PROMPT_VERSION,
         *,
-        agent_model: str | None = None,
-        ollama_client: OllamaClient | None = None,
+        prompt_version: str = DEFAULT_PROMPT_VERSION,
         completion_fn: CompletionFn | None = None,
     ) -> None:
-        self.provider = (
-            provider or os.environ.get("LLM_PROVIDER", DEFAULT_PROVIDER)
-        ).lower()
-        self.model = model or os.environ.get("LLM_MODEL", DEFAULT_MODEL)
-        # Tool-using agent nodes use a stronger/tool-tuned model; narrow JSON
-        # tasks keep `self.model`. Falls back to `self.model` when unset.
-        self.agent_model = (
-            agent_model or os.environ.get("LLM_AGENT_MODEL") or self.model
-        )
+        self.model = model or os.environ.get(LLM_MODEL_ENV) or ""
+        if not self.model:
+            raise ValueError(
+                "LLM_MODEL is not configured. Set LLM_MODEL to a LiteLLM model id "
+                "(e.g. gpt-4o-mini, claude-3-5-haiku-latest, or openai/<name> with "
+                "LLM_API_BASE for a self-hosted server)."
+            )
         self.prompt_version = prompt_version
-        self._ollama = ollama_client
         self._completion = completion_fn or litellm.completion
+
+    @property
+    def base_url(self) -> str:
+        """Base URL of a self-hosted/local model server, or ``""`` when unset."""
+        return os.environ.get(LLM_API_BASE_ENV, "")
 
     def chat_json(
         self,
@@ -70,87 +83,76 @@ class LLMGateway:
         kind: str,
         system: str,
         user: str,
+        schema: type[BaseModel] | None = None,
+        max_tokens: int | None = None,
         force_refresh: bool = False,
     ) -> tuple[dict[str, Any], bool]:
-        if self.provider == "ollama":
-            ollama = self._build_ollama()
-            return ollama.chat_json(
-                kind=kind, system=system, user=user, force_refresh=force_refresh
-            )
+        """Run a JSON-mode prompt, caching the result and optionally validating it.
 
+        Args:
+            kind: A short tag identifying the prompt family for caching.
+            system: The system prompt.
+            user: The user prompt.
+            schema: Optional Pydantic model; when set, the result is validated and
+                normalized (defaults filled, unknown keys dropped).
+            max_tokens: Optional generation cap; defaults to ``LLM_MAX_TOKENS``.
+            force_refresh: When ``True``, bypass the cache and re-query.
+
+        Returns:
+            A ``(parsed_response, cached)`` tuple.
+
+        Raises:
+            ValueError: If the model returns content that is not valid JSON.
+            agents.guardrails.GuardrailError: If validation fails in strict mode.
+        """
+        effective_max = (
+            max_tokens if max_tokens is not None else env_max_tokens(LLM_MAX_TOKENS_ENV)
+        )
         key = self._cache_key(kind, f"{system}\n\n{user}")
+        cached = False
+        parsed: dict[str, Any] | None = None
         if not force_refresh:
             entry = LLMResponseCache.objects.filter(key=key).first()
             if entry is not None:
-                return entry.response, True
-        parsed = self._call_litellm(system, user)
-        LLMResponseCache.objects.update_or_create(
-            key=key,
-            defaults={
-                "prompt_version": self.prompt_version,
-                "response": parsed,
-            },
-        )
-        return parsed, False
-
-    def build_agent_chat_model(self, *, model: str | None = None) -> Any:
-        """Return a LangChain `ChatLiteLLM` for tool-using agent nodes.
-
-        Uses the agent model (`LLM_AGENT_MODEL`). For the Ollama path the lab
-        proxy needs `api_base` + the `X-API-Key` header so LiteLLM routes tool
-        calls correctly. The agent model string must carry the LiteLLM provider
-        prefix (e.g. ``ollama_chat/qwen2.5:7b``).
-
-        Tool-calling verified end-to-end against both the local docker Ollama
-        and the lab proxy (X-API-Key via ``extra_headers``).
-        """
-        from langchain_litellm import ChatLiteLLM
-
-        agent_model = model or self.agent_model
-        kwargs: dict[str, Any] = {"model": agent_model}
-        if agent_model.startswith("ollama"):
-            base_url = os.environ.get("OLLAMA_BASE_URL")
-            if base_url:
-                kwargs["api_base"] = base_url
-            api_key = os.environ.get("OLLAMA_API_KEY")
-            if api_key:
-                kwargs["extra_headers"] = {"X-API-Key": api_key}
-        return ChatLiteLLM(**kwargs)
-
-    def _build_ollama(self) -> OllamaClient:
-        if self._ollama is None:
-            api_key = os.environ.get("OLLAMA_API_KEY")
-            self._ollama = OllamaClient(
-                base_url=os.environ.get("OLLAMA_BASE_URL", DEFAULT_BASE_URL),
-                model=self.model,
-                timeout_seconds=float(
-                    os.environ.get("OLLAMA_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS)
-                ),
-                prompt_version=self.prompt_version,
-                headers={"X-API-Key": api_key} if api_key else None,
+                parsed, cached = entry.response, True
+        if parsed is None:
+            parsed = self._call(system, user, effective_max)
+            LLMResponseCache.objects.update_or_create(
+                key=key,
+                defaults={"prompt_version": self.prompt_version, "response": parsed},
             )
-        return self._ollama
+        if schema is not None:
+            parsed = validate_output(schema, parsed).model_dump()
+        return parsed, cached
 
     def _cache_key(self, kind: str, payload: str) -> str:
+        """Compute a model-scoped SHA-256 cache key."""
         h = hashlib.sha256()
-        for part in (
-            self.provider,
-            self.model,
-            self.prompt_version,
-            kind,
-            payload,
-        ):
+        for part in (self.model, self.prompt_version, kind, payload):
             h.update(part.encode("utf-8"))
             h.update(b"\x00")
         return h.hexdigest()
 
-    def _call_litellm(self, system: str, user: str) -> dict[str, Any]:
-        content = self._litellm_completion(system, user)
+    def _call(self, system: str, user: str, max_tokens: int | None) -> dict[str, Any]:
+        """Complete a prompt and decode its JSON body.
+
+        Args:
+            system: The system prompt.
+            user: The user prompt.
+            max_tokens: Optional generation cap.
+
+        Returns:
+            The parsed JSON object.
+
+        Raises:
+            ValueError: If the completion content is not valid JSON.
+        """
+        content = self._completion_content(system, user, max_tokens)
         try:
             return json.loads(content)
         except json.JSONDecodeError as exc:
             raise ValueError(
-                f"LiteLLM returned non-JSON content: {content[:200]!r}"
+                f"LLM returned non-JSON content: {content[:200]!r}"
             ) from exc
 
     @retry(
@@ -158,13 +160,50 @@ class LLMGateway:
         wait=wait_exponential(multiplier=1, min=1, max=8),
         reraise=True,
     )
-    def _litellm_completion(self, system: str, user: str) -> str:
-        resp = self._completion(
-            model=self.model,
-            messages=[
+    def _completion_content(
+        self, system: str, user: str, max_tokens: int | None
+    ) -> str:
+        """Perform a single completion and return the message content.
+
+        Retries transient failures with exponential backoff before propagating so
+        the caller can fail the job.
+        """
+        kwargs: dict[str, Any] = {
+            "model": self.model,
+            "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            response_format={"type": "json_object"},
-        )
+            "response_format": {"type": "json_object"},
+        }
+        base_url = self.base_url
+        if base_url:
+            kwargs["api_base"] = base_url
+        timeout = os.environ.get(LLM_TIMEOUT_ENV)
+        if timeout:
+            kwargs["timeout"] = float(timeout)
+        if max_tokens is not None:
+            kwargs["max_tokens"] = max_tokens
+        resp = self._completion(**kwargs)
         return resp["choices"][0]["message"]["content"]
+
+
+def build_gateway(
+    model: str | None = None, *, prompt_version: str | None = None
+) -> LLMGateway:
+    """Build an :class:`LLMGateway` from the environment.
+
+    Args:
+        model: Explicit LiteLLM model id; falls back to ``LLM_MODEL``.
+        prompt_version: Cache namespace; falls back to the gateway default.
+
+    Returns:
+        A configured :class:`LLMGateway`.
+
+    Raises:
+        ValueError: If no model is given and ``LLM_MODEL`` is unset.
+    """
+    return LLMGateway(
+        model=model or None,
+        prompt_version=prompt_version or DEFAULT_PROMPT_VERSION,
+    )

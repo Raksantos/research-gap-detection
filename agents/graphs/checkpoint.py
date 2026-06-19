@@ -6,9 +6,6 @@ from typing import Any
 
 from langgraph.checkpoint.memory import MemorySaver
 
-# Process-global so a graph paused by one request can be resumed by another
-# within the same process (dev server / tests). Multi-process prod (separate
-# Celery worker) must set LANGGRAPH_CHECKPOINT_DSN to share state via Postgres.
 _memory_saver = MemorySaver()
 
 _pg_lock = threading.Lock()
@@ -33,8 +30,6 @@ def get_checkpointer() -> Any:
             from langgraph.checkpoint.postgres import PostgresSaver
             from psycopg_pool import ConnectionPool
 
-            # PostgresSaver requires autocommit + dict rows; prepared statements
-            # are disabled because pooled connections are reused across threads.
             pool = ConnectionPool(
                 dsn,
                 kwargs={"autocommit": True, "prepare_threshold": 0},

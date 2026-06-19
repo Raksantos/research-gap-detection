@@ -2,11 +2,6 @@ from __future__ import annotations
 
 from agents.graphs.state import OrchestrationState
 
-# The orchestration graph defines the macro flow (the hybrid decision); each
-# node runs a deterministic stage via the pipeline facades in
-# `agents.tools_research`. Dynamic tool-use lives inside individual agents
-# (e.g. the Researcher), not at this level.
-
 
 def _bind_run_job(config, **job_ids) -> None:
     """Publish a just-created sub-job id onto the AgentRun so the UI can poll
@@ -25,8 +20,57 @@ def _bind_run_job(config, **job_ids) -> None:
 
     try:
         AgentRun.objects.filter(pk=thread_id).update(**job_ids)
-    except (ValueError, ValidationError):
+    except ValueError, ValidationError:
         pass
+
+
+def query_generation_node(state: OrchestrationState) -> dict:
+    """First stage of theme-only autonomy: derive a search query from a theme.
+
+    No-op when an explicit ``query`` is already set or no ``theme`` is provided,
+    so corpus-first and query-first runs are unaffected. When a theme is given,
+    the QueryPlannerAgent produces the query and sources; on any planning failure
+    the theme is used verbatim with the default sources so the run still proceeds.
+
+    Args:
+        state: The orchestration state; reads ``query`` and ``theme``.
+
+    Returns:
+        A state update with the generated ``query``/``sources`` and a
+        ``stats['query_generation']`` summary, or an empty dict when skipped.
+    """
+    if state.get("query"):
+        return {}
+    theme = state.get("theme")
+    if not theme:
+        return {}
+
+    from ingestion.services import DEFAULT_SOURCES
+
+    try:
+        from agents.query_planner import QueryPlannerAgent
+
+        plan = QueryPlannerAgent().plan(theme)
+        query = plan.query
+        sources = plan.sources or list(DEFAULT_SOURCES)
+        reasoning = plan.reasoning
+    except Exception:
+        query = theme
+        sources = list(DEFAULT_SOURCES)
+        reasoning = [f"Query planning failed; using the theme verbatim: {theme!r}."]
+
+    return {
+        "query": query,
+        "sources": sources,
+        "stats": {
+            "query_generation": {
+                "theme": theme,
+                "query": query,
+                "sources": sources,
+                "reasoning": reasoning,
+            }
+        },
+    }
 
 
 def ingestion_node(state: OrchestrationState) -> dict:
@@ -61,8 +105,6 @@ def mapping_node(state: OrchestrationState, config=None) -> dict:
 
     job_id = state.get("mapping_job_id")
     if job_id is None:
-        # Scope the map to the query's documents when ingestion produced them;
-        # otherwise fall back to the whole project corpus (empty filter).
         document_ids = state.get("ingested_document_ids")
         document_filter = {"document_ids": document_ids} if document_ids else {}
         job = MappingJob.objects.create(

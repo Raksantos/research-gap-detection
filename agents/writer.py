@@ -1,55 +1,52 @@
+"""Writer agent: drafts gap summaries and feasibility justifications.
+
+Both methods use a Chain-of-Thought prompt (an ordered ``reasoning_steps`` array
+precedes the answer) and validate the model output against a Pydantic schema.
+The two prompts use distinct cache ``kind`` tags so a prompt edit to one never
+invalidates the other's cached responses. An optional ``memory_recall`` hook can
+inject similar prior drafts as few-shot style references.
+"""
+
 from __future__ import annotations
 
 from typing import Any, Callable, NamedTuple
 
+from agents.guardrails import env_max_tokens, sanitize_ingested_text
 from agents.llm import LLMGateway
+from agents.prompts import (
+    WRITER_FEASIBILITY_JUSTIFICATION_SYSTEM,
+    WRITER_GAP_SUMMARY_SYSTEM,
+)
+from agents.schemas import FeasibilityJustificationModel, GapDraftModel
 
 
 WRITER_PROMPT_VERSION = "agent-writer-v1"
+AGENT_MAX_TOKENS_ENV = "AGENT_LLM_MAX_TOKENS"
 
-# Optional few-shot hook. Sprint 2 ships without it; AgentMemory recall is
-# wired in Sprint 4 by passing a callable that returns similar prior drafts.
 MemoryRecall = Callable[[str], list[str]]
 
 
-_GAP_SUMMARY_SYSTEM = """You are a research-gap explainer. Given two entities and a few abstract excerpts that hint at a gap between them, output JSON:
-{
-  "summary": "<one-sentence statement of the gap>",
-  "rationale": "<2-3 sentences explaining why this is a gap and what evidence supports it>"
-}
-Be concrete: name the entities and the kind of gap. Ground every claim in the provided excerpts; do not invent facts, datasets, or citations."""
-
-
-_FEASIBILITY_JUSTIFICATION_SYSTEM = """You assess how feasible it is to act on a research gap. Using only the scores and matched resources provided, write a justification of at most 120 words.
-Do not invent datasets, benchmarks, or frameworks beyond those listed.
-Output JSON: {"justification": "<single paragraph>"}"""
-
-
 class GapDraft(NamedTuple):
+    """A drafted gap summary and rationale with its reasoning trace."""
+
     summary: str
     rationale: str
+    reasoning: list[str]
     raw: dict[str, Any]
     cached: bool
 
 
 class FeasibilityDraft(NamedTuple):
+    """A drafted feasibility justification with its reasoning trace."""
+
     justification: str
+    reasoning: list[str]
     raw: dict[str, Any]
     cached: bool
 
 
 class WriterAgent:
-    """Generates gap summaries/rationales and feasibility justifications.
-
-    Two prompts, one class: ``draft_gap_summary`` (Etapa 3) and
-    ``draft_feasibility_justification`` (Etapa 4) are intentionally separate
-    methods with distinct cache ``kind``s so a prompt edit to one never
-    invalidates the other's cached responses.
-
-    Memory-backed few-shot is optional: pass ``memory_recall`` to inject
-    similar prior drafts into the prompt. The recall lands in Sprint 4; the
-    hook keeps agent code stable until then.
-    """
+    """Generates gap summaries/rationales and feasibility justifications."""
 
     def __init__(
         self,
@@ -70,7 +67,24 @@ class WriterAgent:
         evidence_quotes: list[str],
         force_refresh: bool = False,
     ) -> GapDraft:
-        quotes_block = "\n".join(f"- {q}" for q in evidence_quotes)
+        """Draft a one-sentence gap summary and rationale from evidence.
+
+        Args:
+            entity_a: First entity name.
+            entity_b: Second entity name.
+            evidence_quotes: Supporting quotes; sanitized before use.
+            force_refresh: When ``True``, bypass the cache.
+
+        Returns:
+            A :class:`GapDraft` with the summary, rationale, and CoT reasoning.
+
+        Raises:
+            ValueError: If the model returns content that is not valid JSON.
+            agents.guardrails.GuardrailError: If validation fails in strict mode.
+        """
+        quotes_block = "\n".join(
+            f"- {sanitize_ingested_text(q)}" for q in evidence_quotes
+        )
         user = (
             f"Entity A: {entity_a}\n"
             f"Entity B: {entity_b}\n\n"
@@ -79,13 +93,16 @@ class WriterAgent:
         user = self._with_memory(f"{entity_a} {entity_b}", user)
         parsed, cached = self.gateway.chat_json(
             kind="agent-writer-gap",
-            system=_GAP_SUMMARY_SYSTEM,
+            system=WRITER_GAP_SUMMARY_SYSTEM,
             user=user,
+            schema=GapDraftModel,
+            max_tokens=env_max_tokens(AGENT_MAX_TOKENS_ENV),
             force_refresh=force_refresh,
         )
         return GapDraft(
             summary=str(parsed.get("summary", "")),
             rationale=str(parsed.get("rationale", "")),
+            reasoning=list(parsed.get("reasoning_steps", [])),
             raw=parsed,
             cached=cached,
         )
@@ -104,6 +121,27 @@ class WriterAgent:
         matched_frameworks: list[dict],
         force_refresh: bool = False,
     ) -> FeasibilityDraft:
+        """Draft a feasibility justification grounded in scores and resources.
+
+        Args:
+            gap_summary: The gap summary under assessment.
+            gap_rationale: The gap rationale.
+            terms: The gap's salient terms.
+            scores: Per-dimension and overall feasibility scores.
+            cost_tier: Estimated cost tier.
+            complexity_tier: Estimated complexity tier.
+            matched_datasets: Datasets matched during research.
+            matched_benchmarks: Benchmarks matched during research.
+            matched_frameworks: Frameworks matched during research.
+            force_refresh: When ``True``, bypass the cache.
+
+        Returns:
+            A :class:`FeasibilityDraft` with the justification and reasoning.
+
+        Raises:
+            ValueError: If the model returns content that is not valid JSON.
+            agents.guardrails.GuardrailError: If validation fails in strict mode.
+        """
         user = (
             f"Gap summary: {gap_summary}\n"
             f"Gap rationale: {gap_rationale}\n"
@@ -117,17 +155,29 @@ class WriterAgent:
         )
         parsed, cached = self.gateway.chat_json(
             kind="agent-writer-feasibility",
-            system=_FEASIBILITY_JUSTIFICATION_SYSTEM,
+            system=WRITER_FEASIBILITY_JUSTIFICATION_SYSTEM,
             user=user,
+            schema=FeasibilityJustificationModel,
+            max_tokens=env_max_tokens(AGENT_MAX_TOKENS_ENV),
             force_refresh=force_refresh,
         )
         return FeasibilityDraft(
             justification=str(parsed.get("justification", "")),
+            reasoning=list(parsed.get("reasoning_steps", [])),
             raw=parsed,
             cached=cached,
         )
 
     def _with_memory(self, query: str, user: str) -> str:
+        """Prepend few-shot style references when a memory recall hook is set.
+
+        Args:
+            query: The recall query.
+            user: The base user prompt.
+
+        Returns:
+            The user prompt, optionally prefixed with recalled examples.
+        """
         if self.memory_recall is None:
             return user
         examples = self.memory_recall(query)[: self.memory_top_k]

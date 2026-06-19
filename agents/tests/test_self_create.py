@@ -42,14 +42,12 @@ class AutoCreateJobTests(TestCase):
 
         mapping = MappingJob.objects.get()
         self.assertEqual(mapping.project_id, self.project.id)
-        # Empty filter => the whole project corpus.
         self.assertEqual(mapping.document_filter, {})
 
         gap = GapDetectionJob.objects.get()
         self.assertEqual(gap.project_id, self.project.id)
         self.assertEqual(gap.mapping_job_id, mapping.id)
 
-        # The created ids are written back into the state for downstream stages.
         self.assertEqual(final["mapping_job_id"], mapping.id)
         self.assertEqual(final["gap_detection_job_id"], gap.id)
 
@@ -120,7 +118,7 @@ class RelatedJobBridgeTests(TransactionTestCase):
             graph=AgentRun.Graph.GAP_DETECTION,
             owner=project.owner,
             project=project,
-            config={},  # no ids => self-create end to end
+            config={},
         )
         p1, p2 = _patch_facades()
         with p1, p2:
@@ -138,9 +136,6 @@ class RelatedJobBridgeTests(TransactionTestCase):
         self.assertEqual(run.related_job_id, gap.id)
 
     def test_default_checkpointer_yields_final_state(self):
-        # Production path: no injected checkpointer, so _build falls back to
-        # get_checkpointer(). Guards the _drive switch to stream()+get_state()
-        # against returning empty/stale final state outside tests.
         project = make_project()
         run = AgentRun.objects.create(
             graph=AgentRun.Graph.GAP_DETECTION,
@@ -150,7 +145,7 @@ class RelatedJobBridgeTests(TransactionTestCase):
         )
         p1, p2 = _patch_facades()
         with p1, p2:
-            start_run(run)  # no checkpointer= -> real default
+            start_run(run)
 
         run.refresh_from_db()
         self.assertEqual(run.status, AgentRun.Status.SUCCESS)
@@ -161,8 +156,6 @@ class RelatedJobBridgeTests(TransactionTestCase):
         self.assertEqual(run.related_job_id, gap.id)
 
     def test_gap_job_id_is_bound_before_the_stage_runs(self):
-        # The node must publish the id onto the AgentRun *before* the (long)
-        # stage executes, so the UI can poll its progress mid-run.
         project = make_project()
         run = AgentRun.objects.create(
             graph=AgentRun.Graph.GAP_DETECTION,

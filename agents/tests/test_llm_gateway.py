@@ -5,32 +5,14 @@ import os
 from typing import Any
 from unittest.mock import patch
 
-import httpx
 from django.test import TestCase
 
-from agents.llm import LLMGateway
+from agents.llm import LLMGateway, build_gateway
 from gaps.models import LLMResponseCache
-from gaps.services.llm_client import OllamaClient
 
 
-def _ollama_ok(payload: dict[str, Any]) -> httpx.Response:
-    return httpx.Response(200, json={"message": {"content": json.dumps(payload)}})
-
-
-class _HttpRecorder:
-    """httpx MockTransport handler that serves a queue of canned responses."""
-
-    def __init__(self, responses: list[httpx.Response]) -> None:
-        self._responses = list(responses)
-        self.calls = 0
-
-    def __call__(self, request: httpx.Request) -> httpx.Response:
-        self.calls += 1
-        return self._responses.pop(0)
-
-
-class _LiteLLMRecorder:
-    """Drop-in replacement for ``litellm.completion`` capturing calls."""
+class _Recorder:
+    """Drop-in for ``litellm.completion`` capturing calls and serving JSON."""
 
     def __init__(self, contents: list[str]) -> None:
         self._contents = list(contents)
@@ -41,58 +23,16 @@ class _LiteLLMRecorder:
         return {"choices": [{"message": {"content": self._contents.pop(0)}}]}
 
 
-class LLMGatewayOllamaDelegationTests(TestCase):
-    """provider=ollama path must go through OllamaClient untouched and reuse
-    the LLMResponseCache it already populates."""
-
-    def test_delegates_and_caches(self):
-        recorder = _HttpRecorder([_ollama_ok({"answer": 42})])
-        ollama = OllamaClient(
-            base_url="http://test:11434",
-            model="m1",
-            transport=httpx.MockTransport(recorder),
-        )
-        gw = LLMGateway(provider="ollama", ollama_client=ollama)
-
-        first, cached_a = gw.chat_json(kind="probe", system="sys", user="usr")
-        self.assertEqual(first, {"answer": 42})
-        self.assertFalse(cached_a)
-        self.assertEqual(recorder.calls, 1)
-        self.assertEqual(LLMResponseCache.objects.count(), 1)
-
-        second, cached_b = gw.chat_json(kind="probe", system="sys", user="usr")
-        self.assertEqual(second, {"answer": 42})
-        self.assertTrue(cached_b)
-        self.assertEqual(recorder.calls, 1)
-
-    def test_force_refresh_bypasses_cache(self):
-        recorder = _HttpRecorder([_ollama_ok({"v": 1}), _ollama_ok({"v": 2})])
-        ollama = OllamaClient(
-            base_url="http://test:11434",
-            model="m1",
-            transport=httpx.MockTransport(recorder),
-        )
-        gw = LLMGateway(provider="ollama", ollama_client=ollama)
-
-        gw.chat_json(kind="k", system="s", user="u")
-        refreshed, cached = gw.chat_json(
-            kind="k", system="s", user="u", force_refresh=True
-        )
-        self.assertEqual(refreshed, {"v": 2})
-        self.assertFalse(cached)
-        self.assertEqual(recorder.calls, 2)
-
-
-class LLMGatewayLiteLLMTests(TestCase):
-    def test_calls_litellm_and_caches(self):
-        completion = _LiteLLMRecorder([json.dumps({"hello": "world"})])
-        gw = LLMGateway(provider="openai", model="gpt-4o", completion_fn=completion)
+class LLMGatewayCacheTests(TestCase):
+    def test_calls_model_and_caches(self):
+        rec = _Recorder([json.dumps({"hello": "world"})])
+        gw = LLMGateway(model="gpt-4o", completion_fn=rec)
 
         first, cached_a = gw.chat_json(kind="k", system="sys", user="usr")
         self.assertEqual(first, {"hello": "world"})
         self.assertFalse(cached_a)
-        self.assertEqual(len(completion.calls), 1)
-        sent = completion.calls[0]
+        self.assertEqual(len(rec.calls), 1)
+        sent = rec.calls[0]
         self.assertEqual(sent["model"], "gpt-4o")
         self.assertEqual(
             sent["messages"],
@@ -107,31 +47,43 @@ class LLMGatewayLiteLLMTests(TestCase):
         second, cached_b = gw.chat_json(kind="k", system="sys", user="usr")
         self.assertEqual(second, {"hello": "world"})
         self.assertTrue(cached_b)
-        self.assertEqual(len(completion.calls), 1)
+        self.assertEqual(len(rec.calls), 1)
 
-    def test_cache_segregated_by_provider_for_same_model(self):
-        ollama_recorder = _HttpRecorder([_ollama_ok({"from": "ollama"})])
-        ollama = OllamaClient(
-            base_url="http://test:11434",
-            model="shared",
-            transport=httpx.MockTransport(ollama_recorder),
+    def test_force_refresh_bypasses_cache_but_saves(self):
+        rec = _Recorder([json.dumps({"v": 1}), json.dumps({"v": 2})])
+        gw = LLMGateway(model="gpt-4o", completion_fn=rec)
+
+        gw.chat_json(kind="k", system="s", user="u")
+        refreshed, cached = gw.chat_json(
+            kind="k", system="s", user="u", force_refresh=True
         )
-        litellm_recorder = _LiteLLMRecorder([json.dumps({"from": "openai"})])
+        self.assertEqual(refreshed, {"v": 2})
+        self.assertFalse(cached)
+        self.assertEqual(len(rec.calls), 2)
+        self.assertEqual(LLMResponseCache.objects.count(), 1)
+        self.assertEqual(LLMResponseCache.objects.get().response, {"v": 2})
 
-        gw_ollama = LLMGateway(provider="ollama", ollama_client=ollama)
-        gw_openai = LLMGateway(
-            provider="openai", model="shared", completion_fn=litellm_recorder
-        )
-
-        gw_ollama.chat_json(kind="k", system="s", user="u")
-        gw_openai.chat_json(kind="k", system="s", user="u")
-
-        # Same model name, different provider → two distinct cache rows.
+    def test_cache_segregated_by_model(self):
+        LLMGateway(
+            model="m1", completion_fn=_Recorder([json.dumps({"from": "a"})])
+        ).chat_json(kind="k", system="s", user="u")
+        LLMGateway(
+            model="m2", completion_fn=_Recorder([json.dumps({"from": "b"})])
+        ).chat_json(kind="k", system="s", user="u")
         self.assertEqual(LLMResponseCache.objects.count(), 2)
 
-    def test_non_json_response_raises_valueerror(self):
-        completion = _LiteLLMRecorder(["not json"])
-        gw = LLMGateway(provider="openai", model="gpt-4o", completion_fn=completion)
+    def test_distinct_kinds_have_separate_keys(self):
+        rec = _Recorder([json.dumps({"x": 1}), json.dumps({"x": 1})])
+        gw = LLMGateway(model="m", completion_fn=rec)
+        gw.chat_json(kind="a", system="s", user="u")
+        gw.chat_json(kind="b", system="s", user="u")
+        self.assertEqual(len(rec.calls), 2)
+        self.assertEqual(LLMResponseCache.objects.count(), 2)
+
+
+class LLMGatewayBehaviorTests(TestCase):
+    def test_non_json_content_raises_value_error(self):
+        gw = LLMGateway(model="gpt-4o", completion_fn=_Recorder(["not json"]))
         with self.assertRaises(ValueError):
             gw.chat_json(kind="k", system="s", user="u")
 
@@ -144,53 +96,45 @@ class LLMGatewayLiteLLMTests(TestCase):
                 raise RuntimeError("transient boom")
             return {"choices": [{"message": {"content": json.dumps({"ok": True})}}]}
 
-        gw = LLMGateway(provider="openai", model="gpt-4o", completion_fn=flaky)
-        # Skip tenacity's exponential backoff to keep the test instant.
+        gw = LLMGateway(model="gpt-4o", completion_fn=flaky)
         with patch("time.sleep"):
             result, cached = gw.chat_json(kind="k", system="s", user="u")
         self.assertEqual(result, {"ok": True})
         self.assertFalse(cached)
         self.assertEqual(len(attempts), 3)
 
-
-class LLMGatewayConstructionTests(TestCase):
-    def test_defaults_come_from_env(self):
-        with patch.dict(
-            os.environ,
-            {"LLM_PROVIDER": "OpenAI", "LLM_MODEL": "gpt-4o-mini"},
-        ):
-            gw = LLMGateway()
-        self.assertEqual(gw.provider, "openai")
-        self.assertEqual(gw.model, "gpt-4o-mini")
+    def test_max_tokens_is_forwarded(self):
+        rec = _Recorder([json.dumps({"ok": True})])
+        gw = LLMGateway(model="gpt-4o", completion_fn=rec)
+        gw.chat_json(kind="k", system="s", user="u", max_tokens=128)
+        self.assertEqual(rec.calls[0]["max_tokens"], 128)
 
 
-class OllamaProxyAuthTests(TestCase):
-    """An authenticated Ollama proxy (the lab gateway) speaks the native chat
-    protocol but requires an X-API-Key header."""
+class LLMGatewayConfigTests(TestCase):
+    def test_model_read_from_env(self):
+        with patch.dict(os.environ, {"LLM_MODEL": "gpt-4o-mini"}):
+            self.assertEqual(LLMGateway().model, "gpt-4o-mini")
+            self.assertEqual(build_gateway().model, "gpt-4o-mini")
 
-    def test_ollama_client_sends_custom_headers(self):
-        captured: dict[str, Any] = {}
-
-        def handler(request: httpx.Request) -> httpx.Response:
-            captured["x-api-key"] = request.headers.get("X-API-Key")
-            return _ollama_ok({"ok": True})
-
-        ollama = OllamaClient(
-            base_url="http://test:11434",
-            model="m",
-            transport=httpx.MockTransport(handler),
-            headers={"X-API-Key": "secret"},
-        )
-        ollama.chat_json(kind="k", system="s", user="u")
-        self.assertEqual(captured["x-api-key"], "secret")
-
-    def test_gateway_builds_x_api_key_header_from_env(self):
-        with patch.dict(os.environ, {"OLLAMA_API_KEY": "lab-key"}):
-            client = LLMGateway(provider="ollama")._build_ollama()
-        self.assertEqual(client._headers.get("X-API-Key"), "lab-key")
-
-    def test_gateway_omits_header_when_no_key(self):
+    def test_missing_model_raises(self):
         with patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("OLLAMA_API_KEY", None)
-            client = LLMGateway(provider="ollama")._build_ollama()
-        self.assertEqual(client._headers, {})
+            os.environ.pop("LLM_MODEL", None)
+            with self.assertRaises(ValueError):
+                LLMGateway()
+
+    def test_api_base_is_forwarded_when_set(self):
+        rec = _Recorder([json.dumps({"ok": True})])
+        with patch.dict(os.environ, {"LLM_API_BASE": "http://host:8000/v1"}):
+            gw = LLMGateway(model="openai/local-model", completion_fn=rec)
+            self.assertEqual(gw.base_url, "http://host:8000/v1")
+            gw.chat_json(kind="k", system="s", user="u")
+        self.assertEqual(rec.calls[0]["api_base"], "http://host:8000/v1")
+
+    def test_no_api_base_when_unset(self):
+        rec = _Recorder([json.dumps({"ok": True})])
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("LLM_API_BASE", None)
+            gw = LLMGateway(model="gpt-4o", completion_fn=rec)
+            self.assertEqual(gw.base_url, "")
+            gw.chat_json(kind="k", system="s", user="u")
+        self.assertNotIn("api_base", rec.calls[0])

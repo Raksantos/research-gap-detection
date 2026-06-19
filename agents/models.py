@@ -4,15 +4,15 @@ from django.conf import settings
 from django.db import models
 from pgvector.django import VectorField
 
-# sentence-transformers/all-MiniLM-L6-v2 (shared with the mapping embedder).
 EMBEDDING_DIM = 384
 
 
 class AgentRun(models.Model):
-    """A single invocation of a multi-agent graph (gap_detection, feasibility, end_to_end).
+    """A single invocation of a multi-agent orchestration graph.
 
-    Sprint 1 only persists state; LangGraph wiring and the checkpoint resume
-    flow land in Sprint 3, so `checkpoint_id`/`current_node` start empty.
+    Persists the run's status, configuration, per-stage stats, the ids of the
+    sub-jobs the graph produces, and the LangGraph checkpoint state used to pause
+    and resume at human-in-the-loop nodes.
     """
 
     class Graph(models.TextChoices):
@@ -48,12 +48,7 @@ class AgentRun(models.Model):
         on_delete=models.CASCADE,
         related_name="agent_runs",
     )
-    # Bridge to the legacy job rows the graphs still produce as output
-    # (GapDetectionJob / FeasibilityAssessment). Untyped on purpose — the
-    # `graph` field tells you which table to look in.
     related_job_id = models.IntegerField(null=True, blank=True)
-    # Sub-job ids the graph created, published mid-run (before the stage
-    # finishes) so the UI can poll each stage's live progress.
     mapping_job_id = models.IntegerField(null=True, blank=True)
     gap_detection_job_id = models.IntegerField(null=True, blank=True)
 

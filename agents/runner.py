@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from django.utils import timezone
@@ -10,6 +11,9 @@ from agents.graphs.end_to_end import build_end_to_end_graph
 from agents.graphs.feasibility import build_feasibility_graph
 from agents.graphs.gap_detection import build_gap_detection_graph
 from agents.models import AgentHumanReview, AgentRun
+from core.locks import project_lock
+
+log = logging.getLogger(__name__)
 
 GRAPH_BUILDERS = {
     AgentRun.Graph.END_TO_END: build_end_to_end_graph,
@@ -18,11 +22,58 @@ GRAPH_BUILDERS = {
 }
 
 
+def _agents_digest(stats: dict[str, Any]) -> list[dict[str, Any]]:
+    """Summarize which of the four agents participated in a run.
+
+    Args:
+        stats: The run's merged per-stage stats.
+
+    Returns:
+        One entry per agent (Researcher, Writer, Reviewer, Prioritizer) with a
+        ``ran`` flag and a short ``detail`` string derived from the stage stats.
+    """
+    gap_stats = (stats.get("gap_detection") or {}).get("stats") or {}
+    agent_stats = gap_stats.get("agents") or {}
+    feasibility = stats.get("feasibility") or {}
+    prioritize = stats.get("prioritize") or {}
+    writer_calls = agent_stats.get("writer_calls", 0)
+    reviewer_calls = agent_stats.get("reviewer_calls", 0)
+    return [
+        {
+            "name": "Researcher",
+            "ran": "feasibility" in stats,
+            "detail": f"{feasibility.get('assessed_count', 0)} gap(s) assessed",
+        },
+        {
+            "name": "Writer",
+            "ran": writer_calls > 0,
+            "detail": f"{writer_calls} gap draft(s)",
+        },
+        {
+            "name": "Reviewer",
+            "ran": reviewer_calls > 0,
+            "detail": f"{agent_stats.get('reviewer_rewrites', 0)} rewrite(s) of "
+            f"{reviewer_calls} review(s)",
+        },
+        {
+            "name": "Prioritizer",
+            "ran": "prioritize" in stats,
+            "detail": f"{prioritize.get('ranked', 0)} gap(s) ranked",
+        },
+    ]
+
+
 def run_metrics(run: AgentRun) -> dict[str, Any]:
-    """Operational metrics for a run (paper, Section VIII.B): wall-clock runtime
-    and the number of pipeline stages executed (a tool-call proxy at the
-    orchestration level). LLM token cost is not tracked anywhere yet, so it is
-    omitted rather than estimated."""
+    """Operational metrics for a run.
+
+    Args:
+        run: The agent run to summarize.
+
+    Returns:
+        Wall-clock runtime, the number of pipeline stages executed (a tool-call
+        proxy at the orchestration level), the stage names, and a per-agent
+        participation digest. LLM token cost is not tracked, so it is omitted.
+    """
     runtime = None
     if run.finished_at and run.created_at:
         runtime = (run.finished_at - run.created_at).total_seconds()
@@ -31,6 +82,7 @@ def run_metrics(run: AgentRun) -> dict[str, Any]:
         "runtime_seconds": runtime,
         "stages_completed": len(stats),
         "stages": sorted(stats.keys()),
+        "agents": _agents_digest(stats),
     }
 
 
@@ -41,7 +93,14 @@ def start_run(run: AgentRun, *, checkpointer: Any | None = None) -> AgentRun:
     run.error = ""
     run.save(update_fields=["status", "error", "updated_at"])
     graph = _build(run, checkpointer)
-    return _drive(run, graph, _initial_state(run))
+    with project_lock(run.project_id) as acquired:
+        if not acquired:
+            log.warning(
+                "project %s busy; agent run %s proceeding best-effort",
+                run.project_id,
+                run.id,
+            )
+        return _drive(run, graph, _initial_state(run))
 
 
 def resume_run(
@@ -63,7 +122,8 @@ def resume_run(
     run.status = AgentRun.Status.RUNNING
     run.save(update_fields=["status", "updated_at"])
     graph = _build(run, checkpointer)
-    return _drive(run, graph, Command(resume=decision))
+    with project_lock(run.project_id):
+        return _drive(run, graph, Command(resume=decision))
 
 
 def _build(run: AgentRun, checkpointer: Any | None):
@@ -79,6 +139,7 @@ def _initial_state(run: AgentRun) -> dict:
     cfg = run.config or {}
     return {
         "project_id": run.project_id,
+        "theme": cfg.get("theme"),
         "query": cfg.get("query"),
         "sources": cfg.get("sources"),
         "limit": cfg.get("limit"),
@@ -110,8 +171,6 @@ def _persist_node_progress(run: AgentRun, node_name: str, update: dict) -> None:
 
 
 def _drive(run: AgentRun, graph: Any, graph_input: Any) -> AgentRun:
-    # Stream node-by-node (instead of one blocking invoke) so progress is
-    # persisted mid-run; the UI polls the run and follows the stepper.
     interrupt_value = None
     try:
         for chunk in graph.stream(
@@ -138,13 +197,10 @@ def _drive(run: AgentRun, graph: Any, graph_input: Any) -> AgentRun:
         AgentHumanReview.objects.create(run=run, node=node, payload_in=payload)
         return run
 
-    # Authoritative final state from the checkpointer (fully merged stats).
     final = graph.get_state(_config(run)).values
     run.status = AgentRun.Status.SUCCESS
     run.current_node = ""
     run.stats = final.get("stats", {})
-    # Bridge to the gap job the graph produced so the UI can link to its gaps
-    # and report. None for the feasibility-only graph, which takes the id in.
     run.related_job_id = final.get("gap_detection_job_id") or run.related_job_id
     run.mapping_job_id = final.get("mapping_job_id") or run.mapping_job_id
     run.gap_detection_job_id = (
