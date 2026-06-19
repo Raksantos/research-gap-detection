@@ -19,7 +19,6 @@ from ingestion.normalization import (
 S2_SEARCH_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
 S2_FIELDS = "title,abstract,authors,year,externalIds,url,fieldsOfStudy,citationCount"
 S2_MAX_PER_REQUEST = 100
-# The relevance-search endpoint refuses paging past this offset.
 S2_MAX_OFFSET = 1000
 
 
@@ -28,7 +27,6 @@ class SemanticScholarConnector(Connector):
 
     def __init__(self, *, timeout: float = 20.0, api_key: str | None = None) -> None:
         super().__init__(timeout=timeout)
-        # Optional: lifts the shared-pool rate limit when present.
         self.api_key = api_key or os.environ.get("S2_API_KEY")
 
     def fetch(self, query: str, limit: int) -> Iterable[dict[str, Any]]:
@@ -43,7 +41,6 @@ class SemanticScholarConnector(Connector):
             for item in results[:remaining]:
                 yield item
             remaining -= len(results)
-            # `next` is the offset of the following page; absent when exhausted.
             next_offset = page.get("next")
             if next_offset is None:
                 return

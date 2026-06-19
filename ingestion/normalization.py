@@ -20,9 +20,6 @@ class NormalizedDocument:
     doi: str | None = None
     keywords: list[str] = field(default_factory=list)
     url: str | None = None
-    # Citation count from the source, when available (paper Section III.B lists
-    # citation metadata as an observation). None means the source does not expose
-    # it (e.g. arXiv, ACL Anthology), which is kept distinct from a real zero.
     citation_count: int | None = None
 
 

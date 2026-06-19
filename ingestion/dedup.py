@@ -87,7 +87,6 @@ def deduplicate(
         by_title.values()
     )
 
-    # Block fuzzy candidates by (year, first-author-last-name) to avoid O(n^2).
     blocks: dict[tuple[int | None, str], list[int]] = defaultdict(list)
     for idx, doc in enumerate(survivors):
         first_author_last = _author_last_name(doc.authors[0]) if doc.authors else ""
@@ -106,7 +105,7 @@ def deduplicate(
                 b = merged_out[j]
                 assert a is not None and b is not None
                 if a.doi and b.doi and a.doi != b.doi:
-                    continue  # distinct DOIs are distinct works
+                    continue
                 ratio = fuzz.token_set_ratio(
                     a.title, b.title, processor=rf_utils.default_process
                 )
@@ -117,5 +116,4 @@ def deduplicate(
                     merged_out[i] = _merge(a, b)
                     merged_out[j] = None
 
-    # Append anything that had no title key (rare: empty/whitespace title) unchanged.
     return [d for d in merged_out if d is not None] + fuzzy_pool

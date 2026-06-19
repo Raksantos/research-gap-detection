@@ -79,11 +79,9 @@ class SearchViewTests(TestCase):
         stored = Document.objects.get(source="openalex", external_id="W1")
         self.assertEqual(stored.citation_count, 42)
 
-        # A later source that omits citations must not clobber the stored count.
         no_cite = NormalizedDocument(
             source="arxiv", external_id="W1", title="A", citation_count=None
         )
-        # Same (source, external_id) key as above to force an update path.
         no_cite.source = "openalex"
         _persist([no_cite], self.project)
         stored.refresh_from_db()

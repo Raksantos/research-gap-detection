@@ -89,5 +89,4 @@ class OpenAlexConnectorTests(SimpleTestCase):
         assert doc is not None
         self.assertEqual(doc.keywords, [])
         self.assertEqual(doc.authors, [])
-        # No cited_by_count in payload -> None, distinct from a real zero.
         self.assertIsNone(doc.citation_count)

@@ -25,12 +25,8 @@ CONNECTOR_REGISTRY: dict[str, type[Connector]] = {
     AclAnthologyConnector.source_name: AclAnthologyConnector,
 }
 
-# Every selectable source (used for request validation choices).
 ALL_SOURCES = list(CONNECTOR_REGISTRY)
 
-# Sources queried when the caller doesn't specify any. ACL Anthology is opt-in
-# (its first load downloads the Anthology corpus), so it's excluded here but
-# remains selectable via ALL_SOURCES.
 DEFAULT_SOURCES = [
     name for name in ALL_SOURCES if name != AclAnthologyConnector.source_name
 ]
@@ -109,9 +105,6 @@ def _persist(
         defaults.pop("source")
         defaults.pop("external_id")
         update_defaults = {**defaults, "abstract": doc.abstract or ""}
-        # Don't let a source that omits citations (arXiv, ACL) clobber a count an
-        # earlier source already recorded for the same work; only write it when
-        # this source actually reported one.
         if doc.citation_count is None:
             update_defaults.pop("citation_count", None)
         obj, created = Document.objects.update_or_create(
@@ -123,9 +116,6 @@ def _persist(
         if not created and doc.source not in (obj.sources or []):
             obj.sources = list(dict.fromkeys([*(obj.sources or []), doc.source]))
             obj.save(update_fields=["sources"])
-        # Add the document to the project's corpus. The unique (project,
-        # document) constraint makes a re-search of the same project a no-op;
-        # the first job to pull in a document keeps the added_via_job link.
         ProjectDocument.objects.get_or_create(
             project=project,
             document=obj,

@@ -13,8 +13,6 @@ from ingestion.normalization import (
     normalize_title,
 )
 
-# Process-level cache of the loaded Anthology. The first load clones the
-# ACL Anthology data repo (heavy), so we pay it once and reuse across requests.
 _anthology_lock = threading.Lock()
 _anthology: Any | None = None
 
@@ -52,7 +50,6 @@ class AclAnthologyConnector(Connector):
 
     def __init__(self, *, timeout: float = 20.0, anthology: Any | None = None) -> None:
         super().__init__(timeout=timeout)
-        # Injectable for tests so they never touch the network/data clone.
         self._anthology = anthology
 
     def _papers(self) -> Iterable[Any]:

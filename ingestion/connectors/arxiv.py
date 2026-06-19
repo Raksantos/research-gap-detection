@@ -20,7 +20,7 @@ from ingestion.normalization import (
 
 ARXIV_API_URL = "https://export.arxiv.org/api/query"
 ARXIV_MAX_PER_REQUEST = 100
-ARXIV_MIN_INTERVAL_S = 3.0  # arXiv asks for ≥ 3s between requests
+ARXIV_MIN_INTERVAL_S = 3.0
 
 
 class ArxivConnector(Connector):
@@ -65,8 +65,6 @@ class ArxivConnector(Connector):
         return list(parsed.entries or [])
 
     def _respect_rate_limit(self) -> None:
-        # TODO: Replace with a shared (e.g. Redis-backed) limiter once the
-        # ingestion runner scales beyond a single process.
         cls = type(self)
         with cls._rate_limit_lock:
             delta = time.monotonic() - cls._last_request_at

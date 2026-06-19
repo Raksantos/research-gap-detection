@@ -67,7 +67,7 @@ class RunIngestionEndpointTests(TestCase):
         self.assertIsNotNone(job_id)
 
         job = IngestionJob.objects.get(pk=job_id)
-        self.assertEqual(job.status, IngestionJob.Status.SUCCESS)  # eager
+        self.assertEqual(job.status, IngestionJob.Status.SUCCESS)
         self.assertEqual(job.result_count, 1)
         self.assertEqual(job.stats["persisted"], 1)
 

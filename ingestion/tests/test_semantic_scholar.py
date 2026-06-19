@@ -65,7 +65,6 @@ class SemanticScholarConnectorTests(SimpleTestCase):
         self.assertEqual(d.authors, ["Jane Doe", "John Smith"])
         self.assertEqual(d.abstract, "Research gaps matter .")
         self.assertEqual(d.url, "https://www.semanticscholar.org/paper/abc123")
-        # fieldsOfStudy deduped, order preserved.
         self.assertEqual(d.keywords, ["Computer Science", "Linguistics"])
 
     def test_normalize_handles_missing_fields(self):
