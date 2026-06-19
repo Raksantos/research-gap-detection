@@ -1,0 +1,34 @@
+name: 🐛 Bug report
+description: Report a problem with the backend
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Call POST /api/...
+        2. ...
+        3. See error
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / traceback
+      render: shell
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Python/uv version, Postgres vs SQLite, Docker vs host, LLM provider.
+    validations:
+      required: true

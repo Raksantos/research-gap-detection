@@ -1,0 +1,2388 @@
+openapi: 3.0.3
+info:
+  title: Research Gap Detection API
+  version: 1.0.0
+  description: API documentation for the Research Gap Detection project.
+paths:
+  /api/agents/runs/:
+    get:
+      operationId: agents_run_list
+      tags:
+      - Agents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AgentRun'
+          description: ''
+    post:
+      operationId: agents_run_create
+      tags:
+      - Agents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentRunCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AgentRunCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AgentRunCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunCreated'
+          description: ''
+        '404':
+          description: No response body
+  /api/agents/runs/{run_id}/:
+    get:
+      operationId: agents_run_detail
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Agents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRun'
+          description: ''
+        '404':
+          description: No response body
+  /api/agents/runs/{run_id}/resume/:
+    post:
+      operationId: agents_run_resume
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Agents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentRunResume'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AgentRunResume'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AgentRunResume'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRunCreated'
+          description: ''
+        '400':
+          description: No response body
+        '404':
+          description: No response body
+  /api/auth/me/:
+    get:
+      operationId: auth_me
+      description: Return the currently authenticated user.
+      tags:
+      - Auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/auth/register/:
+    post:
+      operationId: auth_register
+      description: Create a new user account.
+      tags:
+      - Auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Register'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Register'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Register'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: ''
+  /api/auth/token/:
+    post:
+      operationId: auth_token_create
+      description: |-
+        Takes a set of user credentials and returns an access and refresh JSON web
+        token pair to prove the authentication of those credentials.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenObtainPair'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenObtainPair'
+          description: ''
+  /api/auth/token/refresh/:
+    post:
+      operationId: auth_token_refresh_create
+      description: |-
+        Takes a refresh type JSON web token and returns an access type JSON web
+        token if the refresh token is valid.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenRefresh'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefresh'
+          description: ''
+  /api/auth/token/verify/:
+    post:
+      operationId: auth_token_verify_create
+      description: |-
+        Takes a token and indicates if it is valid.  This view provides no
+        information about a token's fitness for a particular use.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenVerify'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenVerify'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TokenVerify'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenVerify'
+          description: ''
+  /api/evaluation/labels/:
+    get:
+      operationId: evaluation_labels_list
+      description: List expert labels for a gap-detection job's gaps.
+      parameters:
+      - in: query
+        name: gap_detection_job_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Evaluation
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpertLabelList'
+          description: ''
+        '404':
+          description: No response body
+    post:
+      operationId: evaluation_labels_create
+      description: Upsert one or more expert labels for gaps, attributed to the requesting
+        user. Re-labeling a gap overwrites that user's previous label (paper Section
+        VIII.C expert validation).
+      tags:
+      - Evaluation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpertLabelBulk'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExpertLabelBulk'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExpertLabelBulk'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpertLabelList'
+          description: ''
+        '404':
+          description: No response body
+  /api/evaluation/run/:
+    post:
+      operationId: evaluation_run
+      description: 'Compute and persist the evaluation metrics table for a gap-detection
+        job: how far each baseline/ablation diverges from the full system (no labels
+        needed), plus rank correlation and precision/recall against expert labels
+        when they exist (paper Section VIII).'
+      tags:
+      - Evaluation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EvaluateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EvaluateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationResult'
+          description: ''
+        '404':
+          description: No response body
+  /api/evaluation/runs/:
+    get:
+      operationId: evaluation_runs_list
+      description: List evaluation runs for a gap-detection job (newest first).
+      parameters:
+      - in: query
+        name: gap_detection_job_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+      tags:
+      - Evaluation
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationRunList'
+          description: ''
+        '404':
+          description: No response body
+  /api/evaluation/runs/{run_id}/:
+    get:
+      operationId: evaluation_run_detail
+      description: Retrieve the full metrics table for a stored evaluation run.
+      parameters:
+      - in: path
+        name: run_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Evaluation
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluationResult'
+          description: ''
+        '404':
+          description: No response body
+  /api/feasibility/:
+    get:
+      operationId: feasibility_list
+      description: List feasibility assessments ordered by descending overall score.
+      parameters:
+      - in: query
+        name: complexity_tier
+        schema:
+          type: string
+      - in: query
+        name: cost_tier
+        schema:
+          type: string
+      - in: query
+        name: gap_detection_job_id
+        schema:
+          type: integer
+      - in: query
+        name: limit
+        schema:
+          type: integer
+      tags:
+      - Feasibility
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FeasibilityAssessment'
+          description: ''
+  /api/feasibility/{gap_id}/:
+    get:
+      operationId: feasibility_detail
+      description: Retrieve feasibility assessment for a single gap.
+      parameters:
+      - in: path
+        name: gap_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Feasibility
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeasibilityAssessment'
+          description: ''
+        '404':
+          description: No response body
+  /api/feasibility/assess/:
+    post:
+      operationId: feasibility_assess
+      description: Synchronously assess feasibility for gaps in a gap-detection job.
+      tags:
+      - Feasibility
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeasibilityAssessRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FeasibilityAssessRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FeasibilityAssessRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeasibilityAssessResponse'
+          description: ''
+        '404':
+          description: No response body
+  /api/gaps/{gap_id}/:
+    get:
+      operationId: gaps_gap_detail
+      description: Retrieve a single gap with all evidence rows.
+      parameters:
+      - in: path
+        name: gap_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Gaps
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GapDetail'
+          description: ''
+        '404':
+          description: No response body
+  /api/gaps/jobs/:
+    get:
+      operationId: gaps_jobs_list
+      description: List gap-detection jobs for a project (most recent first).
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+      - in: query
+        name: mapping_job_id
+        schema:
+          type: integer
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - failed
+          - pending
+          - running
+          - success
+      tags:
+      - Gaps
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GapDetectionJobList'
+          description: ''
+  /api/gaps/jobs/{job_id}/:
+    get:
+      operationId: gaps_job_detail
+      description: Retrieve a single gap-detection job with full stats and error.
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Gaps
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GapDetectionJob'
+          description: ''
+        '404':
+          description: No response body
+  /api/gaps/jobs/{job_id}/gaps/:
+    get:
+      operationId: gaps_job_gaps
+      description: List the gaps produced by a job, ordered by descending rarity score,
+        optionally filtered by gap type.
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+      - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+          - future_work
+          - limitation
+          - rare_combination
+          - underexplored_topic
+      tags:
+      - Gaps
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GapsResponse'
+          description: ''
+        '404':
+          description: No response body
+  /api/gaps/jobs/{job_id}/report/:
+    get:
+      operationId: gaps_job_report
+      description: 'Auditable, evidence-grounded report for a job: candidate opportunities
+        ranked by priority, each joined to its feasibility assessment, confidence
+        label, and the corpus evidence behind it (the paper''s final ''Explanation''
+        pipeline stage).'
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: top_n
+        schema:
+          type: integer
+      tags:
+      - Gaps
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GapReport'
+          description: ''
+        '404':
+          description: No response body
+  /api/gaps/run/:
+    post:
+      operationId: gaps_run
+      description: Create a new GapDetectionJob bound to an existing successful MappingJob
+        and enqueue the detection pipeline. Returns 202 with the job_id; clients should
+        poll /api/gaps/jobs/{id}/.
+      tags:
+      - Gaps
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunGapDetectionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RunGapDetectionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RunGapDetectionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunGapDetectionResponse'
+          description: ''
+  /api/ingest/jobs/:
+    get:
+      operationId: ingestion_jobs_list
+      description: List ingestion jobs for a project (most recent first).
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - failed
+          - pending
+          - running
+          - success
+      tags:
+      - Ingestion
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestionJobList'
+          description: ''
+  /api/ingest/jobs/{job_id}/:
+    get:
+      operationId: ingestion_job_detail
+      description: Retrieve a single ingestion job with full stats and error.
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Ingestion
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestionJob'
+          description: ''
+        '404':
+          description: No response body
+  /api/ingest/run/:
+    post:
+      operationId: ingestion_run
+      description: Create an IngestionJob and enqueue the corpus search asynchronously.
+        Returns 202 with the job_id; clients should poll /api/ingest/jobs/{id}/ for
+        progress. Documents are always persisted into the project's corpus (use /api/ingest/search/
+        for a synchronous preview).
+      tags:
+      - Ingestion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunIngestionResponse'
+          description: ''
+  /api/ingest/search/:
+    post:
+      operationId: ingestion_search
+      description: Run a query against the configured corpus sources (OpenAlex, arXiv),
+        normalize, filter, deduplicate and optionally persist.
+      tags:
+      - Ingestion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SearchRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+          description: ''
+  /api/mapping/cooccurrences/:
+    get:
+      operationId: mapping_cooccurrences
+      description: List co-occurrence edges between entities for a mapping job. If
+        `job_id` is omitted, returns edges of the latest successful job.
+      parameters:
+      - in: query
+        name: job_id
+        schema:
+          type: integer
+      - in: query
+        name: limit
+        schema:
+          type: integer
+      - in: query
+        name: min_weight
+        schema:
+          type: integer
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Mapping
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoOccurrencesResponse'
+          description: ''
+  /api/mapping/entities/:
+    get:
+      operationId: mapping_entities
+      description: List extracted entities (methods/datasets/tasks/metrics) ranked
+        by number of documents that mention them.
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+          - dataset
+          - method
+          - metric
+          - task
+      tags:
+      - Mapping
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntitiesResponse'
+          description: ''
+  /api/mapping/jobs/:
+    get:
+      operationId: mapping_jobs_list
+      description: List mapping jobs for a project (most recent first).
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - failed
+          - pending
+          - running
+          - success
+      tags:
+      - Mapping
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MappingJobList'
+          description: ''
+  /api/mapping/jobs/{job_id}/:
+    get:
+      operationId: mapping_job_detail
+      description: Retrieve a single mapping job with full stats and error.
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Mapping
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MappingJob'
+          description: ''
+        '404':
+          description: No response body
+  /api/mapping/jobs/{job_id}/summary/:
+    get:
+      operationId: mapping_job_summary
+      description: 'Consolidated output of a mapping job: top topics, top entities
+        per type, and top co-occurrence edges — the payload consumed by the gap-detection
+        agent.'
+      parameters:
+      - in: query
+        name: cooc_limit
+        schema:
+          type: integer
+      - in: query
+        name: entities_limit
+        schema:
+          type: integer
+      - in: path
+        name: job_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: topics_limit
+        schema:
+          type: integer
+      tags:
+      - Mapping
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MappingSummary'
+          description: ''
+        '404':
+          description: No response body
+  /api/mapping/run/:
+    post:
+      operationId: mapping_run
+      description: Create a new MappingJob and enqueue the mapping pipeline task (embed
+        → cluster → extract → co-occurrences). Returns 202 immediately with the job_id;
+        clients should poll /api/mapping/jobs/{id}/ for progress.
+      tags:
+      - Mapping
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RunMappingRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RunMappingRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RunMappingRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunMappingResponse'
+          description: ''
+  /api/mapping/topics/:
+    get:
+      operationId: mapping_topics
+      description: List topics (clusters) produced by a mapping job. If `job_id` is
+        omitted, returns topics of the latest successful job.
+      parameters:
+      - in: query
+        name: job_id
+        schema:
+          type: integer
+      - in: query
+        name: project_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Mapping
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicsResponse'
+          description: ''
+  /api/projects/:
+    get:
+      operationId: projects_list
+      description: List the authenticated user's projects.
+      tags:
+      - Projects
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+          description: ''
+    post:
+      operationId: projects_create
+      description: Create a project owned by the authenticated user.
+      tags:
+      - Projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Project'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Project'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Project'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+  /api/projects/{project_id}/:
+    get:
+      operationId: projects_retrieve
+      description: Retrieve one of the authenticated user's projects.
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Projects
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+    patch:
+      operationId: projects_update
+      description: Update one of the authenticated user's projects.
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProject'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProject'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProject'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+    delete:
+      operationId: projects_delete
+      description: Delete one of the authenticated user's projects.
+      parameters:
+      - in: path
+        name: project_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - Projects
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+components:
+  schemas:
+    AgentRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        graph:
+          type: string
+        status:
+          type: string
+        current_node:
+          type: string
+        config: {}
+        stats: {}
+        error:
+          type: string
+        related_job_id:
+          type: integer
+          nullable: true
+        mapping_job_id:
+          type: integer
+          nullable: true
+        gap_detection_job_id:
+          type: integer
+          nullable: true
+        mapping_stats:
+          nullable: true
+        gap_detection_stats:
+          nullable: true
+        pending_review:
+          nullable: true
+        metrics: {}
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - config
+      - created_at
+      - current_node
+      - error
+      - finished_at
+      - gap_detection_job_id
+      - gap_detection_stats
+      - graph
+      - id
+      - mapping_job_id
+      - mapping_stats
+      - metrics
+      - pending_review
+      - related_job_id
+      - stats
+      - status
+      - updated_at
+    AgentRunCreate:
+      type: object
+      properties:
+        graph:
+          $ref: '#/components/schemas/GraphEnum'
+        project_id:
+          type: integer
+          minimum: 1
+        config:
+          type: object
+          additionalProperties: {}
+      required:
+      - graph
+      - project_id
+    AgentRunCreated:
+      type: object
+      properties:
+        run_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+      required:
+      - run_id
+      - status
+    AgentRunResume:
+      type: object
+      properties:
+        node:
+          type: string
+        decision:
+          type: object
+          additionalProperties: {}
+      required:
+      - decision
+      - node
+    CoOccurrenceEdge:
+      type: object
+      properties:
+        entity_a:
+          $ref: '#/components/schemas/CoOccurrenceEndpoint'
+        entity_b:
+          $ref: '#/components/schemas/CoOccurrenceEndpoint'
+        weight:
+          type: integer
+      required:
+      - entity_a
+      - entity_b
+      - weight
+    CoOccurrenceEndpoint:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        name:
+          type: string
+      required:
+      - id
+      - name
+      - type
+    CoOccurrencesResponse:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        total:
+          type: integer
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoOccurrenceEdge'
+      required:
+      - edges
+      - job_id
+      - total
+    Confidence:
+      type: object
+      properties:
+        level:
+          type: string
+        reason:
+          type: string
+      required:
+      - level
+      - reason
+    Document:
+      type: object
+      properties:
+        source:
+          type: string
+        external_id:
+          type: string
+        title:
+          type: string
+        abstract:
+          type: string
+          nullable: true
+        authors:
+          type: array
+          items:
+            type: string
+        year:
+          type: integer
+          nullable: true
+        doi:
+          type: string
+          nullable: true
+        keywords:
+          type: array
+          items:
+            type: string
+        url:
+          type: string
+          nullable: true
+      required:
+      - authors
+      - external_id
+      - keywords
+      - source
+      - title
+    EntitiesResponse:
+      type: object
+      properties:
+        type:
+          type: string
+          nullable: true
+        total:
+          type: integer
+        entities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Entity'
+      required:
+      - entities
+      - total
+    Entity:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        name:
+          type: string
+        normalized_name:
+          type: string
+        document_count:
+          type: integer
+      required:
+      - document_count
+      - id
+      - name
+      - normalized_name
+      - type
+    EntityRef:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        name:
+          type: string
+      required:
+      - id
+      - name
+      - type
+    EvaluateRequest:
+      type: object
+      properties:
+        gap_detection_job_id:
+          type: integer
+        k_values:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+        min_relevance:
+          type: number
+          format: double
+          maximum: 5
+          minimum: 1
+        max_trivial_fraction:
+          type: number
+          format: double
+          maximum: 1
+          minimum: 0
+      required:
+      - gap_detection_job_id
+    EvaluationResult:
+      type: object
+      description: |-
+        The full metrics table, returned top-level by both ``/run/`` (compute)
+        and ``/runs/{id}/`` (retrieve). The nested blocks are dynamic, so they are
+        surfaced as opaque objects rather than a rigid schema.
+      properties:
+        job_id:
+          type: integer
+        config: {}
+        coverage: {}
+        descriptive: {}
+        quality: {}
+        quality_note:
+          type: string
+        deferred_strategies: {}
+        evaluation_run_id:
+          type: integer
+        id:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - config
+      - coverage
+      - deferred_strategies
+      - descriptive
+      - job_id
+      - quality
+      - quality_note
+    EvaluationRunList:
+      type: object
+      properties:
+        total:
+          type: integer
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvaluationRunSummary'
+      required:
+      - runs
+      - total
+    EvaluationRunSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        job_id:
+          type: integer
+        total_gaps:
+          type: integer
+        labeled_gaps:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - id
+      - job_id
+      - labeled_gaps
+      - total_gaps
+    ExpertLabel:
+      type: object
+      properties:
+        id:
+          type: integer
+        gap_id:
+          type: integer
+        evaluator_id:
+          type: integer
+          nullable: true
+        relevance:
+          type: integer
+        is_plausible:
+          type: boolean
+        is_novel:
+          type: boolean
+        is_trivial:
+          type: boolean
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - created_at
+      - evaluator_id
+      - gap_id
+      - id
+      - is_novel
+      - is_plausible
+      - is_trivial
+      - notes
+      - relevance
+      - updated_at
+    ExpertLabelBulk:
+      type: object
+      properties:
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpertLabelWrite'
+      required:
+      - labels
+    ExpertLabelList:
+      type: object
+      properties:
+        total:
+          type: integer
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpertLabel'
+      required:
+      - labels
+      - total
+    ExpertLabelWrite:
+      type: object
+      properties:
+        gap_id:
+          type: integer
+        relevance:
+          type: integer
+          maximum: 5
+          minimum: 1
+        is_plausible:
+          type: boolean
+          default: false
+        is_novel:
+          type: boolean
+          default: false
+        is_trivial:
+          type: boolean
+          default: false
+        notes:
+          type: string
+          default: ''
+      required:
+      - gap_id
+      - relevance
+    FeasibilityAssessRequest:
+      type: object
+      properties:
+        gap_detection_job_id:
+          type: integer
+          minimum: 1
+        weights:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+            minimum: 0.0
+        max_gaps:
+          type: integer
+          minimum: 1
+        force_refresh:
+          type: boolean
+          default: false
+        llm_model:
+          type: string
+      required:
+      - gap_detection_job_id
+    FeasibilityAssessResponse:
+      type: object
+      properties:
+        gap_detection_job_id:
+          type: integer
+        assessed_count:
+          type: integer
+        weights: {}
+        assessments:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeasibilityAssessment'
+      required:
+      - assessed_count
+      - assessments
+      - gap_detection_job_id
+      - weights
+    FeasibilityAssessment:
+      type: object
+      properties:
+        gap_id:
+          type: integer
+        gap_detection_job_id:
+          type: integer
+        overall_score:
+          type: number
+          format: double
+        dataset_score:
+          type: number
+          format: double
+        benchmark_score:
+          type: number
+          format: double
+        framework_score:
+          type: number
+          format: double
+        cost_score:
+          type: number
+          format: double
+        complexity_score:
+          type: number
+          format: double
+        maturity_score:
+          type: number
+          format: double
+        cost_tier:
+          type: string
+        complexity_tier:
+          type: string
+        maturity_tier:
+          type: string
+        matched_datasets: {}
+        matched_benchmarks: {}
+        matched_frameworks: {}
+        justification:
+          type: string
+        is_attackable:
+          type: boolean
+        attackable_reasoning:
+          type: string
+        area_constraints: {}
+        llm_model:
+          type: string
+        config: {}
+        llm_raw: {}
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - area_constraints
+      - attackable_reasoning
+      - benchmark_score
+      - complexity_score
+      - complexity_tier
+      - config
+      - cost_score
+      - cost_tier
+      - dataset_score
+      - framework_score
+      - gap_detection_job_id
+      - gap_id
+      - is_attackable
+      - justification
+      - llm_model
+      - llm_raw
+      - matched_benchmarks
+      - matched_datasets
+      - matched_frameworks
+      - maturity_score
+      - maturity_tier
+      - overall_score
+      - updated_at
+    FeasibilityReport:
+      type: object
+      properties:
+        overall_score:
+          type: number
+          format: double
+        dataset_score:
+          type: number
+          format: double
+        benchmark_score:
+          type: number
+          format: double
+        framework_score:
+          type: number
+          format: double
+        cost_score:
+          type: number
+          format: double
+        complexity_score:
+          type: number
+          format: double
+        maturity_score:
+          type: number
+          format: double
+        cost_tier:
+          type: string
+        complexity_tier:
+          type: string
+        maturity_tier:
+          type: string
+        matched_datasets: {}
+        matched_benchmarks: {}
+        matched_frameworks: {}
+        justification:
+          type: string
+      required:
+      - benchmark_score
+      - complexity_score
+      - complexity_tier
+      - cost_score
+      - cost_tier
+      - dataset_score
+      - framework_score
+      - justification
+      - matched_benchmarks
+      - matched_datasets
+      - matched_frameworks
+      - maturity_score
+      - maturity_tier
+      - overall_score
+    GapDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        job_id:
+          type: integer
+        type:
+          type: string
+        entity_a:
+          allOf:
+          - $ref: '#/components/schemas/EntityRef'
+          nullable: true
+        entity_b:
+          allOf:
+          - $ref: '#/components/schemas/EntityRef'
+          nullable: true
+        rarity_score:
+          type: number
+          format: double
+        support_count:
+          type: integer
+        summary:
+          type: string
+        rationale:
+          type: string
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/GapEvidence'
+      required:
+      - entity_a
+      - entity_b
+      - evidence
+      - id
+      - job_id
+      - rarity_score
+      - rationale
+      - summary
+      - support_count
+      - type
+    GapDetectionJob:
+      type: object
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+        mapping_job_id:
+          type: integer
+        llm_model:
+          type: string
+        llm_base_url:
+          type: string
+        config: {}
+        stats: {}
+        error:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - config
+      - created_at
+      - error
+      - finished_at
+      - id
+      - llm_base_url
+      - llm_model
+      - mapping_job_id
+      - stats
+      - status
+    GapDetectionJobList:
+      type: object
+      properties:
+        total:
+          type: integer
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/GapDetectionJob'
+      required:
+      - jobs
+      - total
+    GapEvidence:
+      type: object
+      properties:
+        document_id:
+          type: integer
+        title:
+          type: string
+        doi:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+        phrase_type:
+          type: string
+        quote:
+          type: string
+        llm_confidence:
+          type: number
+          format: double
+      required:
+      - document_id
+      - llm_confidence
+      - phrase_type
+      - quote
+      - title
+    GapListItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        entity_a:
+          allOf:
+          - $ref: '#/components/schemas/EntityRef'
+          nullable: true
+        entity_b:
+          allOf:
+          - $ref: '#/components/schemas/EntityRef'
+          nullable: true
+        rarity_score:
+          type: number
+          format: double
+        support_count:
+          type: integer
+        summary:
+          type: string
+      required:
+      - entity_a
+      - entity_b
+      - id
+      - rarity_score
+      - summary
+      - support_count
+      - type
+    GapReport:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        generated_at:
+          type: string
+        confidence_summary: {}
+        metrics: {}
+        opportunities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Opportunity'
+      required:
+      - confidence_summary
+      - generated_at
+      - job_id
+      - metrics
+      - opportunities
+    GapsResponse:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        total:
+          type: integer
+        gaps:
+          type: array
+          items:
+            $ref: '#/components/schemas/GapListItem'
+      required:
+      - gaps
+      - job_id
+      - total
+    GraphEnum:
+      enum:
+      - gap_detection
+      - feasibility
+      - end_to_end
+      type: string
+      description: |-
+        * `gap_detection` - Gap Detection
+        * `feasibility` - Feasibility
+        * `end_to_end` - End To End
+    InferredOpportunity:
+      type: object
+      properties:
+        summary:
+          type: string
+        rationale:
+          type: string
+      required:
+      - rationale
+      - summary
+    IngestionJob:
+      type: object
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+        query:
+          type: string
+        sources:
+          type: array
+          items:
+            type: string
+        limit:
+          type: integer
+        params:
+          type: object
+          additionalProperties: {}
+        stats:
+          type: object
+          additionalProperties: {}
+        result_count:
+          type: integer
+        error:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - created_at
+      - error
+      - finished_at
+      - id
+      - limit
+      - params
+      - query
+      - result_count
+      - sources
+      - stats
+      - status
+    IngestionJobList:
+      type: object
+      properties:
+        total:
+          type: integer
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/IngestionJob'
+      required:
+      - jobs
+      - total
+    MappingJob:
+      type: object
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+        document_filter: {}
+        stats: {}
+        error:
+          type: string
+      required:
+      - created_at
+      - document_filter
+      - error
+      - finished_at
+      - id
+      - stats
+      - status
+    MappingJobList:
+      type: object
+      properties:
+        total:
+          type: integer
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/MappingJob'
+      required:
+      - jobs
+      - total
+    MappingSummary:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        status:
+          type: string
+        stats: {}
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/SummaryTopic'
+        top_methods:
+          type: array
+          items:
+            $ref: '#/components/schemas/SummaryEntity'
+        top_datasets:
+          type: array
+          items:
+            $ref: '#/components/schemas/SummaryEntity'
+        top_tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/SummaryEntity'
+        top_metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/SummaryEntity'
+        top_cooccurrences:
+          type: array
+          items:
+            $ref: '#/components/schemas/SummaryCoOccurrence'
+      required:
+      - job_id
+      - stats
+      - status
+      - top_cooccurrences
+      - top_datasets
+      - top_methods
+      - top_metrics
+      - top_tasks
+      - topics
+    Opportunity:
+      type: object
+      properties:
+        rank:
+          type: integer
+          nullable: true
+        gap_id:
+          type: integer
+        type:
+          type: string
+        entity_a:
+          allOf:
+          - $ref: '#/components/schemas/EntityRef'
+          nullable: true
+        entity_b:
+          allOf:
+          - $ref: '#/components/schemas/EntityRef'
+          nullable: true
+        confidence:
+          $ref: '#/components/schemas/Confidence'
+        inferred:
+          $ref: '#/components/schemas/InferredOpportunity'
+        rarity_score:
+          type: number
+          format: double
+        support_count:
+          type: integer
+        feasibility:
+          allOf:
+          - $ref: '#/components/schemas/FeasibilityReport'
+          nullable: true
+        extracted_facts:
+          type: array
+          items:
+            $ref: '#/components/schemas/GapEvidence'
+      required:
+      - confidence
+      - entity_a
+      - entity_b
+      - extracted_facts
+      - feasibility
+      - gap_id
+      - inferred
+      - rank
+      - rarity_score
+      - support_count
+      - type
+    PatchedProject:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    Project:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - updated_at
+    Register:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: Email address
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+      required:
+      - id
+      - password
+      - username
+    RunGapDetectionRequest:
+      type: object
+      properties:
+        mapping_job_id:
+          type: integer
+          minimum: 1
+        llm_model:
+          type: string
+        max_gaps:
+          type: integer
+          minimum: 1
+      required:
+      - mapping_job_id
+    RunGapDetectionResponse:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        status:
+          type: string
+        task_id:
+          type: string
+          nullable: true
+      required:
+      - job_id
+      - status
+    RunIngestionResponse:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        status:
+          type: string
+        task_id:
+          type: string
+          nullable: true
+      required:
+      - job_id
+      - status
+    RunMappingRequest:
+      type: object
+      properties:
+        project_id:
+          type: integer
+          minimum: 1
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourcesEnum'
+        limit:
+          type: integer
+          minimum: 1
+        model:
+          type: string
+        min_topic_size:
+          type: integer
+          minimum: 2
+        top_n_words:
+          type: integer
+          minimum: 1
+      required:
+      - project_id
+    RunMappingResponse:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        status:
+          type: string
+        task_id:
+          type: string
+          nullable: true
+      required:
+      - job_id
+      - status
+    SearchRequest:
+      type: object
+      properties:
+        project_id:
+          type: integer
+          minimum: 1
+        query:
+          type: string
+          maxLength: 500
+          minLength: 1
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourcesEnum'
+        limit:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+        dedupe:
+          type: boolean
+          default: true
+        persist:
+          type: boolean
+          default: true
+        year_min:
+          type: integer
+          nullable: true
+        year_max:
+          type: integer
+          nullable: true
+        require_abstract:
+          type: boolean
+          default: false
+      required:
+      - project_id
+      - query
+    SearchResponse:
+      type: object
+      properties:
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/Document'
+        per_source_counts:
+          type: object
+          additionalProperties:
+            type: integer
+        filtered_out:
+          type: integer
+        duplicates_collapsed:
+          type: integer
+        persisted:
+          type: integer
+      required:
+      - documents
+      - duplicates_collapsed
+      - filtered_out
+      - per_source_counts
+      - persisted
+    SourcesEnum:
+      enum:
+      - openalex
+      - arxiv
+      - semantic_scholar
+      - acl_anthology
+      type: string
+      description: |-
+        * `openalex` - openalex
+        * `arxiv` - arxiv
+        * `semantic_scholar` - semantic_scholar
+        * `acl_anthology` - acl_anthology
+    SummaryCoOccurrence:
+      type: object
+      properties:
+        entity_a:
+          $ref: '#/components/schemas/CoOccurrenceEndpoint'
+        entity_b:
+          $ref: '#/components/schemas/CoOccurrenceEndpoint'
+        weight:
+          type: integer
+      required:
+      - entity_a
+      - entity_b
+      - weight
+    SummaryEntity:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        name:
+          type: string
+        document_count:
+          type: integer
+      required:
+      - document_count
+      - id
+      - name
+      - type
+    SummaryTopic:
+      type: object
+      properties:
+        id:
+          type: integer
+        label:
+          type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        size:
+          type: integer
+      required:
+      - id
+      - keywords
+      - label
+      - size
+    TokenObtainPair:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          writeOnly: true
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          readOnly: true
+      required:
+      - access
+      - password
+      - refresh
+      - username
+    TokenRefresh:
+      type: object
+      properties:
+        access:
+          type: string
+          readOnly: true
+        refresh:
+          type: string
+          writeOnly: true
+      required:
+      - access
+      - refresh
+    TokenVerify:
+      type: object
+      properties:
+        token:
+          type: string
+          writeOnly: true
+      required:
+      - token
+    Topic:
+      type: object
+      properties:
+        id:
+          type: integer
+        job_id:
+          type: integer
+        label:
+          type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        size:
+          type: integer
+      required:
+      - id
+      - job_id
+      - keywords
+      - label
+      - size
+    TopicsResponse:
+      type: object
+      properties:
+        job_id:
+          type: integer
+        job_status:
+          type: string
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/Topic'
+      required:
+      - job_id
+      - job_status
+      - topics
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
+            only.
+        email:
+          type: string
+          format: email
+          readOnly: true
+          title: Email address
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - date_joined
+      - email
+      - id
+      - username
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

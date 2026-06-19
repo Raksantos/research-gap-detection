@@ -1,43 +1,43 @@
-## Descrição
-<!-- Descreva de forma clara e objetiva o que este PR entrega e qual problema resolve. -->
+## Description
+<!-- Clearly and objectively describe what this PR delivers and which problem it solves. -->
 
-## O que foi feito?
-- [ ] Implementação da lógica no `Service` ou `Manager`.
-- [ ] Criação/alteração de rotas (`urls.py`) e visualizações (`views.py`).
-- [ ] Integração com o Postgres (criação/alteração de `Models` / `Migrations`).
-- [ ] Implementação de `Serializers` para validação (Django Rest Framework).
-- [ ] Atualização da documentação (`README.md`, Swagger/ReDoc).
+## What was done?
+- [ ] Logic implemented in a `Service`/`Manager`.
+- [ ] Routes (`urls.py`) and views (`views.py`) created/changed.
+- [ ] Postgres integration (`Models` / `Migrations` created/changed).
+- [ ] `Serializers` implemented for validation (Django REST Framework).
+- [ ] Documentation updated (`README.md`, Swagger/ReDoc).
 
-## Como testar?
+## How to test?
 
-1. Execute as migrações (se aplicável):
+1. Apply migrations (if applicable):
     ```bash
     python manage.py migrate
     ```
-2. Inicie o servidor:
+2. Start the server:
     ```bash
-    python manage.py runserver
+    make run
     ```
-3. Chame o(s) endpoint(s) afetados via Insomnia/Postman ou `curl`.
-4. Rode a suíte de testes relacionada:
-   ```bash
-   python manage.py test <app>
-   ```
+3. Call the affected endpoint(s) via Insomnia/Postman or `curl`.
+4. Run the test suite:
+    ```bash
+    make test
+    ```
 
-## Checklist de verificação
+## Verification checklist
 
-- [ ] O código segue os padrões de estilo do projeto (PEP8).
-- [ ] Foram adicionados/atualizados testes unitários ou de integração.
-- [ ] A documentação (Swagger/OpenAPI) reflete as mudanças.
-- [ ] As variáveis de ambiente foram atualizadas no `.env.example` (se aplicável).
+- [ ] The code follows the project's style (`ruff format` / `ruff check`).
+- [ ] Unit or integration tests were added/updated.
+- [ ] The OpenAPI schema reflects the changes (`make schema`, then regenerate the frontend client).
+- [ ] Environment variables were updated in `.env.example` (if applicable).
 
-## Links Relacionados
+## Related links
 
-* Task: [Link para o Jira/Trello/Issue]
-* Documentação: [Link para o Notion/Confluence]
+* Task: [Link to Jira/Trello/Issue]
+* Documentation: [Link to Notion/Confluence]
 
-## Screenshots / Logs (Opcional)
+## Screenshots / Logs (optional)
 
 
-## Observações
-<!-- Pontos de atenção, decisões de design, trade-offs, follow-ups. -->
+## Notes
+<!-- Points of attention, design decisions, trade-offs, follow-ups. -->

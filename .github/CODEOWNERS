@@ -1,0 +1,9 @@
+# Code owners are automatically requested for review on matching paths.
+# Replace @OWNER with your GitHub username or team and uncomment a rule.
+#
+# Everything:
+# * @OWNER
+#
+# Per-area example:
+# /agents/      @OWNER
+# /core/        @OWNER
