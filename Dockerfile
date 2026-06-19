@@ -30,6 +30,9 @@ COPY . .
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 
+# Collect static (admin assets) so WhiteNoise can serve them in production.
+RUN python manage.py collectstatic --noinput
+
 # ---------- Runtime ----------
 FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
 

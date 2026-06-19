@@ -1,3 +1,8 @@
+# Default `docker compose up` runs against a REMOTE LLM API (no local model):
+# set LLM_MODEL (e.g. gpt-4o-mini) and the provider key (e.g. OPENAI_API_KEY)
+# in .env. The Ollama service is optional and lives behind the `local-llm`
+# profile: `docker compose --profile local-llm up`, then in .env set
+# LLM_MODEL=openai/<model> and LLM_API_BASE=http://ollama:11434/v1.
 services:
   app:
     build: .
@@ -8,6 +13,7 @@ services:
       - -c
       - |
         python manage.py migrate
+        python manage.py collectstatic --noinput
         gunicorn -b 0.0.0.0:8000 core.wsgi:application --workers 3 --timeout 120 --no-control-socket
     volumes:
       - .:/app
@@ -18,8 +24,6 @@ services:
       db:
         condition: service_healthy
       redis:
-        condition: service_healthy
-      ollama:
         condition: service_healthy
     tty: true
   worker:
@@ -35,22 +39,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      ollama:
-        condition: service_healthy
     tty: true
-  ollama:
-    image: ollama/ollama:latest
-    hostname: ollama
-    ports:
-      - "11434:11434"
-    volumes:
-      - ollama_models:/root/.ollama
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
   db:
     image: "pgvector/pgvector:pg18"
     ports:
@@ -78,10 +67,24 @@ services:
       interval: 5s
       timeout: 2s
       retries: 5
+  # Optional local model server. Start with: docker compose --profile local-llm up
+  ollama:
+    image: ollama/ollama:latest
+    hostname: ollama
+    profiles: ["local-llm"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 
 volumes:
-  data:
   ollama_models:
   pgdata:
   app_venv:
