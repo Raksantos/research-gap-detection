@@ -7,7 +7,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from gaps.models import Gap, GapDetectionJob, GapEvidence
-from gaps.tests.test_pipeline import FakeOllamaClient, _BaseRarePairFixture
+from gaps.tests.test_pipeline import FakeGateway, _BaseRarePairFixture
 from ingestion.models import Document
 from mapping.models import Entity, MappingJob
 from projects.testing import make_project
@@ -23,7 +23,7 @@ class RunGapDetectionEndpointTests(_BaseRarePairFixture):
         self.client.force_authenticate(user=self.project.owner)
 
     def test_creates_job_and_enqueues_task(self):
-        with patch("gaps.tasks._build_ollama", return_value=FakeOllamaClient()):
+        with patch("agents.llm.build_gateway", return_value=FakeGateway()):
             resp = self.client.post(
                 reverse("gaps-run"),
                 {"mapping_job_id": self.mapping_job.id, "max_gaps": 10},
@@ -33,7 +33,7 @@ class RunGapDetectionEndpointTests(_BaseRarePairFixture):
         self.assertEqual(resp.status_code, 202)
         job_id = resp.data["job_id"]
         job = GapDetectionJob.objects.get(pk=job_id)
-        self.assertEqual(job.status, GapDetectionJob.Status.SUCCESS)  # eager
+        self.assertEqual(job.status, GapDetectionJob.Status.SUCCESS)
         self.assertEqual(job.config, {"max_gaps": 10})
 
     def test_rejects_non_success_mapping_job(self):

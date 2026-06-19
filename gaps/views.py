@@ -134,8 +134,6 @@ class RunGapDetectionView(APIView):
             )
 
         config = {}
-        if "rarity_threshold" in data:
-            config["rarity_threshold"] = data["rarity_threshold"]
         if "max_gaps" in data:
             config["max_gaps"] = data["max_gaps"]
         if "llm_model" in data:
@@ -151,8 +149,6 @@ class RunGapDetectionView(APIView):
         task_kwargs: dict = {"job_id": job.id}
         if "llm_model" in data:
             task_kwargs["llm_model"] = data["llm_model"]
-        if "rarity_threshold" in data:
-            task_kwargs["rarity_threshold"] = data["rarity_threshold"]
         if "max_gaps" in data:
             task_kwargs["max_gaps"] = data["max_gaps"]
 

@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('gaps', '0004_rename_gaps_gap_job_id_aa1b8b_idx_gaps_gap_job_id_568687_idx'),
+        ("gaps", "0004_rename_gaps_gap_job_id_aa1b8b_idx_gaps_gap_job_id_568687_idx"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='gap',
-            name='mean_citations',
+            model_name="gap",
+            name="mean_citations",
             field=models.FloatField(default=0.0),
         ),
     ]

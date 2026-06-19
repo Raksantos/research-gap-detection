@@ -7,16 +7,11 @@ from django.utils import timezone
 
 from gaps.models import Gap, GapDetectionJob
 
-# Confidence levels for a candidate opportunity (paper, Section IX governance:
-# "the system should abstain or lower confidence when evidence is weak or
-# contradictory"). ABSTAIN means we surface the gap but withhold a confident
-# recommendation because the corpus offers no supporting evidence.
 HIGH = "high"
 MEDIUM = "medium"
 LOW = "low"
 ABSTAIN = "abstain"
 
-# Thresholds tuning the mapping from corpus signal to a confidence label.
 _HIGH_SUPPORT = 2
 _HIGH_STRENGTH = 0.66
 _MEDIUM_STRENGTH = 0.33
@@ -112,9 +107,6 @@ def _opportunity(gap: Gap, evidence_rows: list) -> dict[str, Any]:
         "entity_a": _entity_ref(gap.entity_a),
         "entity_b": _entity_ref(gap.entity_b),
         "confidence": {"level": level, "reason": reason},
-        # The inferred opportunity, kept separate from the extracted facts so a
-        # reviewer can tell apart what the corpus states from what the system
-        # proposes (Section IX).
         "inferred": {
             "summary": gap.summary or "",
             "rationale": gap.rationale or "",
@@ -127,7 +119,6 @@ def _opportunity(gap: Gap, evidence_rows: list) -> dict[str, Any]:
 
 
 def _sort_key(gap: Gap):
-    # Ranked gaps first (ascending rank); unranked fall back to rarity/support.
     ranked = gap.priority_rank is not None
     return (
         not ranked,
@@ -193,7 +184,6 @@ def _metrics(
         "assessed_gaps": assessed,
         "ranked_gaps": sum(1 for g in gaps if g.priority_rank is not None),
         "abstained": confidence_summary[ABSTAIN],
-        # Preserve the per-stage intermediate stats for auditability (Section IX).
         "pipeline_stats": job.stats or {},
     }
 

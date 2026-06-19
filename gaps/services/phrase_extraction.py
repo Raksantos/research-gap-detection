@@ -65,10 +65,6 @@ def extract_from_text(text: str) -> list[tuple[str, str, int]]:
     if not text:
         return []
     out: list[tuple[str, str, int]] = []
-    # Dedupe by (phrase_type, sentence). Multiple patterns within the same
-    # phrase_type can match overlapping spans of the same sentence (e.g.
-    # "we leave X for future work" matches both the long and short patterns) —
-    # those should collapse into a single hit per sentence.
     seen: set[tuple[str, str]] = set()
     for phrase_type, patterns in PHRASE_PATTERNS.items():
         for pattern in patterns:
@@ -82,13 +78,49 @@ def extract_from_text(text: str) -> list[tuple[str, str, int]]:
     return out
 
 
+_SECTION_KEYS = ("conclusion", "future_work", "discussion", "limitations")
+
+
+def section_text_for(doc: Document) -> str:
+    """Return the best text to mine for gap phrases for a document.
+
+    Prefers the parsed conclusion/future-work/discussion/limitations sections
+    (where authors state open problems), appending the abstract so abstract-level
+    signals are not lost. Falls back to the abstract alone when no sections were
+    parsed, keeping behavior identical for abstract-only corpora.
+
+    Args:
+        doc: The document to read.
+
+    Returns:
+        The concatenated section text, or the abstract when no sections exist.
+    """
+    sections = doc.sections or {}
+    parts = [sections[key] for key in _SECTION_KEYS if sections.get(key)]
+    if not parts:
+        return doc.abstract or ""
+    if doc.abstract:
+        parts.append(doc.abstract)
+    return "\n".join(parts)
+
+
 def extract(documents: Iterable[Document]) -> list[PhraseHit]:
-    """Run regex extraction across each document's abstract."""
+    """Run regex extraction across each document's conclusion/abstract text.
+
+    Args:
+        documents: Documents to scan; section text is used when available,
+            otherwise the abstract.
+
+    Returns:
+        A list of :class:`PhraseHit` for every matched future-work/limitation
+        sentence.
+    """
     hits: list[PhraseHit] = []
     for doc in documents:
-        if not doc.abstract:
+        text = section_text_for(doc)
+        if not text:
             continue
-        for phrase_type, quote, offset in extract_from_text(doc.abstract):
+        for phrase_type, quote, offset in extract_from_text(text):
             hits.append(
                 PhraseHit(
                     document_id=doc.id,

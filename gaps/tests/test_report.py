@@ -58,7 +58,6 @@ class BuildReportTests(TestCase):
         self.doc = Document.objects.create(
             source="arxiv", external_id="X1", title="Paper", doi="10.0/x1"
         )
-        # Ranked gap with feasibility and strong evidence -> HIGH.
         self.top = Gap.objects.create(
             job=self.job,
             type=Gap.Type.FUTURE_WORK,
@@ -88,7 +87,6 @@ class BuildReportTests(TestCase):
             justification="public datasets exist",
             llm_model="test",
         )
-        # Unranked gap with no support/evidence -> ABSTAIN, sorts last.
         self.weak = Gap.objects.create(
             job=self.job,
             type=Gap.Type.RARE_COMBINATION,
@@ -113,7 +111,6 @@ class BuildReportTests(TestCase):
         self.assertEqual(
             op["extracted_facts"][0]["quote"], "leave BERT for NER to future work"
         )
-        # Inferred opportunity is kept distinct from extracted facts.
         self.assertEqual(op["inferred"]["summary"], "Apply BERT to NER.")
 
     def test_metrics_and_confidence_summary(self):
@@ -137,7 +134,6 @@ class BuildReportTests(TestCase):
         self.assertEqual(set(digest), {"confidence_summary", "metrics", "top"})
         self.assertEqual(digest["confidence_summary"][HIGH], 1)
         self.assertEqual(digest["top"][0]["gap_id"], self.top.id)
-        # The digest must not carry the full opportunity payload.
         self.assertNotIn("opportunities", digest)
 
     def test_run_explanation_facade_returns_digest(self):

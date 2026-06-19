@@ -6,9 +6,6 @@ from rest_framework import serializers
 class RunGapDetectionRequestSerializer(serializers.Serializer):
     mapping_job_id = serializers.IntegerField(min_value=1)
     llm_model = serializers.CharField(required=False, allow_blank=False)
-    rarity_threshold = serializers.FloatField(
-        required=False, min_value=0.0, max_value=1.0
-    )
     max_gaps = serializers.IntegerField(required=False, min_value=1)
 
 

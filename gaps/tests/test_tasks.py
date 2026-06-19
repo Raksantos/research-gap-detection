@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 
 from gaps.models import Gap, GapDetectionJob
-from gaps.tasks import run_gap_detection_job
-from gaps.tests.test_pipeline import FakeOllamaClient, _BaseRarePairFixture
+from gaps.tasks import _build_agent_drafter, run_gap_detection_job
+from gaps.tests.test_pipeline import FakeGateway, _BaseRarePairFixture
 
 
 @override_settings(CELERY_TASK_ALWAYS_EAGER=True, CELERY_TASK_EAGER_PROPAGATES=True)
@@ -17,7 +17,7 @@ class RunGapDetectionJobTaskTests(_BaseRarePairFixture):
         job = GapDetectionJob.objects.create(
             project=self.mapping_job.project, mapping_job=self.mapping_job
         )
-        with patch("gaps.tasks._build_ollama", return_value=FakeOllamaClient()):
+        with patch("agents.llm.build_gateway", return_value=FakeGateway()):
             result = run_gap_detection_job.delay(job.id).get()
 
         self.assertEqual(result["status"], "success")
@@ -40,7 +40,7 @@ class RunGapDetectionJobTaskTests(_BaseRarePairFixture):
             project=self.project, mapping_job=empty_mapping
         )
         with (
-            patch("gaps.tasks._build_ollama", return_value=FakeOllamaClient()),
+            patch("agents.llm.build_gateway", return_value=FakeGateway()),
             self.assertRaises(ValueError),
         ):
             run_gap_detection_job.delay(job.id).get()
@@ -48,3 +48,50 @@ class RunGapDetectionJobTaskTests(_BaseRarePairFixture):
         job.refresh_from_db()
         self.assertEqual(job.status, GapDetectionJob.Status.FAILED)
         self.assertIn("no documents", job.error)
+
+
+class _FakeAgentGateway:
+    """LLMGateway stub returning distinct writer/reviewer JSON by prompt kind."""
+
+    def __init__(self):
+        self.model = "fake"
+        self.base_url = ""
+        self.prompt_version = "test"
+
+    def chat_json(
+        self,
+        *,
+        kind,
+        system,
+        user,
+        schema=None,
+        max_tokens=None,
+        force_refresh=False,
+    ):
+        if kind == "agent-writer-gap":
+            return {"reasoning_steps": ["w"], "summary": "S", "rationale": "R"}, False
+        if kind == "agent-reviewer-gap":
+            return (
+                {
+                    "reasoning_steps": ["rev"],
+                    "action": "rewrite",
+                    "critique": "tighten",
+                    "suggested_edits": {"summary": "S2"},
+                },
+                False,
+            )
+        return {}, False
+
+
+class AgentDrafterTests(SimpleTestCase):
+    """Covers the Writer + Reviewer drafter used when use_agents is enabled."""
+
+    def test_drafter_runs_writer_then_reviewer_and_applies_rewrite(self):
+        """The drafter writes, reviews, applies an approved rewrite, and keeps reasoning."""
+        drafter = _build_agent_drafter(_FakeAgentGateway())
+        drafted = drafter("BERT", "NER", ["future work on BERT for NER"])
+        self.assertEqual(drafted.summary, "S2")
+        self.assertEqual(drafted.rationale, "R")
+        self.assertEqual(drafted.review_action, "rewrite")
+        self.assertIn("w", drafted.reasoning)
+        self.assertIn("rev", drafted.reasoning)

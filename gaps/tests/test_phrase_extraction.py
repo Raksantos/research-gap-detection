@@ -20,8 +20,6 @@ class ExtractFromTextTests(TestCase):
     def test_future_research_variant(self):
         text = "We outline several promising future research directions."
         hits = extract_from_text(text)
-        # both 'future research' and 'future directions' patterns can fire;
-        # we only require at least one FUTURE_WORK hit
         self.assertTrue(any(pt == PT.FUTURE_WORK for pt, _, _ in hits))
 
     def test_limitation(self):
@@ -59,8 +57,6 @@ class ExtractFromTextTests(TestCase):
         self.assertEqual(extract_from_text(""), [])
 
     def test_no_duplicate_hits_on_same_offset(self):
-        # 'future work' alone shouldn't double-count even if a longer pattern
-        # also has the same start offset.
         text = "We leave the rest for future work."
         hits = extract_from_text(text)
         future_offsets = [off for pt, _, off in hits if pt == PT.FUTURE_WORK]

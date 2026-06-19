@@ -5,6 +5,7 @@ import traceback
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Protocol
 
 from django.db import transaction
 from django.utils import timezone
@@ -12,22 +13,21 @@ from django.utils import timezone
 from gaps.models import Gap, GapDetectionJob, GapEvidence
 from gaps.services.llm_client import (
     ClassificationResult,
-    GapSummary,
-    OllamaClient,
+    classify_abstract,
+    summarize_gap,
 )
 from gaps.services.phrase_extraction import PhraseHit, extract
 from gaps.services.rarity import RarePair, RarityConfig, compute_rare_pairs
 from ingestion.models import Document
 from mapping.models import Entity, MappingJob
 
+if TYPE_CHECKING:
+    from agents.llm import LLMGateway
+
 
 log = logging.getLogger(__name__)
 
 
-# Priority order used to assign Gap.type from a list of evidence rows.
-# Earlier entries win — `future_work` regex beats `limitation` regex,
-# regex evidence beats LLM-only, and a bare rare pair (no evidence text)
-# falls through to `rare_combination`.
 _TYPE_PRIORITY: tuple[tuple[str, str], ...] = (
     (GapEvidence.PhraseType.FUTURE_WORK, Gap.Type.FUTURE_WORK),
     (GapEvidence.PhraseType.LIMITATION, Gap.Type.LIMITATION),
@@ -44,6 +44,46 @@ _LLM_PHRASE_TYPES = {
 }
 
 _MAX_QUOTES_FOR_SUMMARY = 3
+
+
+@dataclass
+class DraftedGap:
+    """A drafted gap summary/rationale plus any agent reasoning behind it."""
+
+    summary: str
+    rationale: str
+    reasoning: list[str]
+    review_action: str
+
+
+class GapDrafter(Protocol):
+    """Produces a :class:`DraftedGap` from two entity names and evidence quotes."""
+
+    def __call__(
+        self, entity_a: str, entity_b: str, quotes: list[str]
+    ) -> DraftedGap: ...
+
+
+def gateway_drafter(gateway: LLMGateway) -> GapDrafter:
+    """Build the default drafter that summarizes gaps directly via the gateway.
+
+    Args:
+        gateway: The shared LLM gateway used to summarize gaps (no agent review).
+
+    Returns:
+        A :class:`GapDrafter` whose drafts carry no agent reasoning.
+    """
+
+    def draft(entity_a: str, entity_b: str, quotes: list[str]) -> DraftedGap:
+        summary = summarize_gap(gateway, entity_a, entity_b, quotes)
+        return DraftedGap(
+            summary=summary.summary,
+            rationale=summary.rationale,
+            reasoning=[],
+            review_action="none",
+        )
+
+    return draft
 
 
 @dataclass
@@ -68,7 +108,7 @@ _PROGRESS_EVERY = 5
 
 def _classify_documents(
     documents: Sequence[Document],
-    ollama: OllamaClient,
+    gateway: LLMGateway,
     job: GapDetectionJob | None = None,
 ) -> tuple[dict[int, ClassificationResult], int, int]:
     """Run the LLM classifier on every doc; return per-doc result + counters.
@@ -84,7 +124,7 @@ def _classify_documents(
     total = len(documents)
     for i, doc in enumerate(documents, 1):
         if doc.abstract:
-            result = ollama.classify_abstract(doc.title or "", doc.abstract)
+            result = classify_abstract(gateway, doc.title or "", doc.abstract)
             results[doc.id] = result
             if result.cached:
                 cache_hits += 1
@@ -121,7 +161,7 @@ def _llm_phrases_for_doc(
             ptype = GapEvidence.PhraseType.IMPLICIT_LLM
         rows.append(
             _EvidenceRow(
-                document_id=-1,  # filled by caller
+                document_id=-1,
                 phrase_type=ptype,
                 quote=str(phrase.get("quote", "")),
                 llm_confidence=float(phrase.get("confidence", 0.0) or 0.0),
@@ -148,9 +188,8 @@ def _evidence_for_pair(
 ) -> list[_EvidenceRow]:
     """Collect regex + LLM evidence rows for one rare pair.
 
-    v1 cut: evidence is restricted to the pair's `support_doc_ids` (docs
-    where both entities co-occur). The LLM's `candidate_gap_topics`
-    free-text matching against entity names is deferred to v2.
+    Evidence is restricted to the pair's ``support_doc_ids`` (documents where
+    both entities co-occur).
     """
     rows: list[_EvidenceRow] = []
     for doc_id in pair.support_doc_ids:
@@ -221,7 +260,7 @@ def _persist_gap(
     entity_a: Entity,
     entity_b: Entity,
     rows: Sequence[_EvidenceRow],
-    summary: GapSummary,
+    drafted: DraftedGap,
     gap_type: str,
     citations_by_doc: dict[int, int | None],
 ) -> Gap:
@@ -235,8 +274,8 @@ def _persist_gap(
             rarity_score=pair.rarity_score,
             support_count=len(support_doc_ids),
             mean_citations=_mean_citations(support_doc_ids, citations_by_doc),
-            summary=summary.summary,
-            rationale=summary.rationale,
+            summary=drafted.summary,
+            rationale=drafted.rationale,
         )
         GapEvidence.objects.bulk_create(
             [
@@ -257,10 +296,11 @@ def _persist_gap(
 def run_gap_detection_pipeline(
     job: GapDetectionJob,
     mapping_job: MappingJob,
-    ollama: OllamaClient,
+    gateway: LLMGateway,
     *,
     rarity_config: RarityConfig | None = None,
     max_gaps: int | None = None,
+    drafter: GapDrafter | None = None,
 ) -> GapDetectionJob:
     """Run the full gap-detection pipeline under a single GapDetectionJob.
 
@@ -272,10 +312,12 @@ def run_gap_detection_pipeline(
     """
     job.status = GapDetectionJob.Status.RUNNING
     job.error = ""
-    job.llm_model = ollama.model
-    job.llm_base_url = ollama.base_url
+    job.llm_model = gateway.model
+    job.llm_base_url = gateway.base_url
     job.stats = {**(job.stats or {})}
     job.save(update_fields=["status", "error", "llm_model", "llm_base_url", "stats"])
+
+    drafter = drafter or gateway_drafter(gateway)
 
     try:
         documents = resolve_documents(mapping_job)
@@ -291,7 +333,7 @@ def run_gap_detection_pipeline(
         regex_hits = extract(documents)
         regex_by_doc = _regex_hits_by_doc(regex_hits)
         classifications, llm_calls, llm_cache_hits = _classify_documents(
-            documents, ollama, job=job
+            documents, gateway, job=job
         )
 
         job.stats = {
@@ -306,36 +348,48 @@ def run_gap_detection_pipeline(
         if max_gaps is not None:
             rare_pairs = rare_pairs[:max_gaps]
 
-        # Pre-fetch entities so we don't hit the DB once per pair.
         entity_ids = {p.entity_a_id for p in rare_pairs} | {
             p.entity_b_id for p in rare_pairs
         }
         entities = {e.id: e for e in Entity.objects.filter(id__in=entity_ids)}
 
         gaps_created = 0
+        agent_stats = {
+            "writer_calls": 0,
+            "reviewer_calls": 0,
+            "reviewer_rewrites": 0,
+            "reasoning_samples": [],
+        }
         for pair in rare_pairs:
             entity_a = entities[pair.entity_a_id]
             entity_b = entities[pair.entity_b_id]
             rows = _evidence_for_pair(pair, regex_by_doc, classifications)
             gap_type = _classify_gap_type(rows)
-            summary = ollama.summarize_gap(
+            drafted = drafter(
                 entity_a.name,
                 entity_b.name,
                 _quotes_for_summary(rows),
             )
+            if drafted.review_action != "none":
+                agent_stats["writer_calls"] += 1
+                agent_stats["reviewer_calls"] += 1
+                if drafted.review_action == "rewrite":
+                    agent_stats["reviewer_rewrites"] += 1
+                if drafted.reasoning and len(agent_stats["reasoning_samples"]) < 3:
+                    agent_stats["reasoning_samples"].append(drafted.reasoning)
             _persist_gap(
                 job,
                 pair,
                 entity_a,
                 entity_b,
                 rows,
-                summary,
+                drafted,
                 gap_type,
                 citations_by_doc,
             )
             gaps_created += 1
 
-        job.stats = {**job.stats, "gaps_created": gaps_created}
+        job.stats = {**job.stats, "gaps_created": gaps_created, "agents": agent_stats}
         job.status = GapDetectionJob.Status.SUCCESS
         job.finished_at = timezone.now()
         job.save(update_fields=["stats", "status", "finished_at"])
