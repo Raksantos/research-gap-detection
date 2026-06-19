@@ -6,7 +6,7 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 
-BASE_URL = "api/"  # Base URL for all API endpoints
+BASE_URL = "api/"
 
 urlpatterns = [
     path("admin/", admin.site.urls),
