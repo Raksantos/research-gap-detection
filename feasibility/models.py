@@ -32,6 +32,9 @@ class FeasibilityAssessment(models.Model):
     matched_frameworks = models.JSONField(default=list, blank=True)
 
     justification = models.TextField(blank=True, default="")
+    is_attackable = models.BooleanField(default=False)
+    attackable_reasoning = models.TextField(blank=True, default="")
+    area_constraints = models.JSONField(default=dict, blank=True)
     config = models.JSONField(default=dict, blank=True)
     llm_model = models.CharField(max_length=64)
     llm_raw = models.JSONField(default=dict, blank=True)

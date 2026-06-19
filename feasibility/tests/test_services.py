@@ -92,7 +92,6 @@ class ExternalClientTests(TestCase):
         with self.assertRaises(ExternalLookupError):
             client.search_datasets("squad")
         self.assertEqual(calls, 3)
-        # Failed lookups must NOT be cached.
         self.assertEqual(ExternalLookupCache.objects.count(), 0)
 
     def test_github_retry_exhausts_then_raises(self):

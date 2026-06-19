@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from gaps.models import Gap
-from gaps.services.llm_client import OllamaClient
 
 from feasibility.services.common import gap_terms
+
+if TYPE_CHECKING:
+    from agents.llm import LLMGateway
 
 
 _SYSTEM = """Explain the feasibility score for a research gap in at most 120 words.
@@ -21,7 +23,7 @@ class JustificationResult(NamedTuple):
 
 def justify_assessment(
     gap: Gap,
-    ollama: OllamaClient,
+    gateway: LLMGateway,
     *,
     scores: dict[str, float],
     matched_datasets: list[dict],
@@ -44,7 +46,7 @@ def justify_assessment(
         f"Matched benchmarks: {matched_benchmarks}\n"
         f"Matched frameworks: {matched_frameworks}"
     )
-    parsed, cached = ollama.chat_json(
+    parsed, cached = gateway.chat_json(
         kind="feasibility-justification",
         system=_SYSTEM,
         user=user,

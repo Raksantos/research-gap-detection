@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from gaps.models import Gap
-from gaps.services.llm_client import OllamaClient
 
 from feasibility.services.common import TIER_TO_SCORE, gap_terms
+
+if TYPE_CHECKING:
+    from agents.llm import LLMGateway
 
 
 _SYSTEM = """Given a research gap, classify implementation complexity as one of: low, med, high.
@@ -24,7 +26,7 @@ class TierEstimate(NamedTuple):
 
 
 def estimate_complexity(
-    gap: Gap, ollama: OllamaClient, *, force_refresh: bool = False
+    gap: Gap, gateway: LLMGateway, *, force_refresh: bool = False
 ) -> TierEstimate:
     user = (
         f"Gap type: {gap.type}\n"
@@ -32,7 +34,7 @@ def estimate_complexity(
         f"Rationale: {gap.rationale or ''}\n"
         f"Terms: {', '.join(gap_terms(gap))}"
     )
-    parsed, cached = ollama.chat_json(
+    parsed, cached = gateway.chat_json(
         kind="feasibility-complexity",
         system=_SYSTEM,
         user=user,

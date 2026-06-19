@@ -13,7 +13,7 @@ from feasibility.serializers import (
     FeasibilityAssessResponseSerializer,
 )
 from feasibility.services.common import normalize_weights
-from feasibility.services.pipeline import build_ollama, run_feasibility_assessment
+from feasibility.services.pipeline import build_gateway, run_feasibility_assessment
 from gaps.models import Gap, GapDetectionJob
 
 
@@ -40,6 +40,9 @@ def _serialize_assessment(assessment: FeasibilityAssessment) -> dict:
         "matched_benchmarks": assessment.matched_benchmarks or [],
         "matched_frameworks": assessment.matched_frameworks or [],
         "justification": assessment.justification or "",
+        "is_attackable": assessment.is_attackable,
+        "attackable_reasoning": assessment.attackable_reasoning or "",
+        "area_constraints": assessment.area_constraints or {},
         "llm_model": assessment.llm_model,
         "config": assessment.config or {},
         "llm_raw": assessment.llm_raw or {},
@@ -85,12 +88,12 @@ class RunFeasibilityAssessmentView(APIView):
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-        ollama = build_ollama(data.get("llm_model"))
+        gateway = build_gateway(data.get("llm_model"))
         assessments = run_feasibility_assessment(
             job_id,
             weights=weights,
             max_gaps=data.get("max_gaps"),
-            ollama=ollama,
+            gateway=gateway,
             force_refresh=data.get("force_refresh", False),
         )
         payload = {

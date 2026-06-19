@@ -8,15 +8,16 @@ from feasibility.models import FeasibilityAssessment
 from feasibility.services.external_clients import GitHubClient, HuggingFaceClient
 from feasibility.services.pipeline import run_feasibility_assessment
 from gaps.models import Gap, GapDetectionJob
-from gaps.services.llm_client import OllamaClient
 from mapping.models import Entity, MappingJob
 from projects.testing import make_project
 
 
-class FakeOllama(OllamaClient):
+class FakeGateway:
+    """LLMGateway stub returning canned feasibility JSON by prompt kind."""
+
     def __init__(self):
         self.model = "fake-feasibility"
-        self.base_url = "http://fake"
+        self.base_url = ""
         self.prompt_version = "feasibility-test"
         self.calls: list[str] = []
 
@@ -26,6 +27,8 @@ class FakeOllama(OllamaClient):
         kind: str,
         system: str,
         user: str,
+        schema: Any = None,
+        max_tokens: int | None = None,
         force_refresh: bool = False,
     ) -> tuple[dict[str, Any], bool]:
         self.calls.append(kind)
@@ -67,7 +70,7 @@ class PipelineTests(TestCase):
     def test_pipeline_creates_and_overwrites_assessment(self):
         assessments = run_feasibility_assessment(
             self.job.id,
-            ollama=FakeOllama(),
+            gateway=FakeGateway(),
             hf=HuggingFaceClient(),
             gh=GitHubClient(),
         )
@@ -91,7 +94,7 @@ class PipelineTests(TestCase):
                 "complexity": 0,
                 "maturity": 0,
             },
-            ollama=FakeOllama(),
+            gateway=FakeGateway(),
             hf=HuggingFaceClient(),
             gh=GitHubClient(),
         )

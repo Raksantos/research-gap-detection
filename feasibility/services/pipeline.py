@@ -5,29 +5,35 @@ import os
 from django.db import transaction
 
 from feasibility.models import FeasibilityAssessment
-from feasibility.services.benchmark_check import assess_benchmark_availability
+from feasibility.services.attackability import assess_attackability
 from feasibility.services.common import normalize_weights
 from feasibility.services.complexity_estimator import estimate_complexity
 from feasibility.services.cost_estimator import estimate_cost
-from feasibility.services.dataset_check import assess_dataset_availability
 from feasibility.services.external_clients import GitHubClient, HuggingFaceClient
-from feasibility.services.framework_check import assess_framework_availability
 from feasibility.services.llm_justifier import justify_assessment
 from feasibility.services.maturity_estimator import estimate_maturity
 from gaps.models import Gap, GapDetectionJob
-from gaps.services.llm_client import DEFAULT_BASE_URL, DEFAULT_MODEL, OllamaClient
+
+from agents.llm import LLMGateway
+from agents.llm import build_gateway as _build_gateway
 
 
 FEASIBILITY_PROMPT_VERSION = "feasibility-v1"
 
 
-def build_ollama(model: str | None = None) -> OllamaClient:
-    return OllamaClient(
-        base_url=os.environ.get("OLLAMA_BASE_URL", DEFAULT_BASE_URL),
-        model=model
-        or os.environ.get("FEASIBILITY_LLM_MODEL")
-        or os.environ.get("OLLAMA_MODEL", DEFAULT_MODEL),
-        timeout_seconds=float(os.environ.get("OLLAMA_TIMEOUT_SECONDS", "60")),
+def build_gateway(model: str | None = None) -> LLMGateway:
+    """Build an LLM gateway configured for feasibility prompts.
+
+    Args:
+        model: Explicit LiteLLM model id; falls back to ``FEASIBILITY_LLM_MODEL``
+            then the shared ``LLM_MODEL`` default.
+
+    Returns:
+        A configured :class:`~agents.llm.LLMGateway` namespaced to the feasibility
+        prompt version so its cached responses stay isolated from other families.
+    """
+    return _build_gateway(
+        model=model or os.environ.get("FEASIBILITY_LLM_MODEL"),
         prompt_version=os.environ.get(
             "FEASIBILITY_PROMPT_VERSION", FEASIBILITY_PROMPT_VERSION
         ),
@@ -43,14 +49,14 @@ def run_feasibility_assessment(
     weights: dict[str, float] | None = None,
     max_gaps: int | None = None,
     *,
-    ollama: OllamaClient | None = None,
+    gateway: LLMGateway | None = None,
     hf: HuggingFaceClient | None = None,
     gh: GitHubClient | None = None,
     force_refresh: bool = False,
 ) -> list[FeasibilityAssessment]:
     job = GapDetectionJob.objects.get(pk=gap_detection_job_id)
     normalized_weights = normalize_weights(weights)
-    ollama = ollama or build_ollama(None)
+    gateway = gateway or build_gateway(None)
     hf = hf or HuggingFaceClient()
     gh = gh or GitHubClient()
 
@@ -62,18 +68,23 @@ def run_feasibility_assessment(
     if max_gaps is not None:
         qs = qs[:max_gaps]
 
+    from agents.researcher import ResearcherAgent
+
+    researcher = ResearcherAgent(hf=hf, gh=gh)
     assessments: list[FeasibilityAssessment] = []
     for gap in qs:
-        dataset_score, matched_datasets, dataset_failed = assess_dataset_availability(
-            gap, hf, force_refresh=force_refresh
-        )
-        benchmark_score, matched_benchmarks = assess_benchmark_availability(gap)
-        framework_score, matched_frameworks, framework_failed = (
-            assess_framework_availability(gap, gh, force_refresh=force_refresh)
-        )
-        cost = estimate_cost(gap, ollama, force_refresh=force_refresh)
-        complexity = estimate_complexity(gap, ollama, force_refresh=force_refresh)
-        maturity = estimate_maturity(gap, ollama, force_refresh=force_refresh)
+        research = researcher.research_gap(gap, force_refresh=force_refresh)
+        dataset_score = research.dataset_score
+        matched_datasets = research.matched_datasets
+        benchmark_score = research.benchmark_score
+        matched_benchmarks = research.matched_benchmarks
+        framework_score = research.framework_score
+        matched_frameworks = research.matched_frameworks
+        dataset_failed = research.external_lookup_failed["huggingface"]
+        framework_failed = research.external_lookup_failed["github"]
+        cost = estimate_cost(gap, gateway, force_refresh=force_refresh)
+        complexity = estimate_complexity(gap, gateway, force_refresh=force_refresh)
+        maturity = estimate_maturity(gap, gateway, force_refresh=force_refresh)
 
         scores = {
             "dataset": dataset_score,
@@ -84,9 +95,19 @@ def run_feasibility_assessment(
             "maturity": maturity.score,
         }
         overall_score = _overall(scores, normalized_weights)
+        attackability = assess_attackability(
+            gap,
+            scores=scores | {"overall": overall_score},
+            complexity_tier=complexity.tier,
+            matched_datasets=matched_datasets,
+            matched_benchmarks=matched_benchmarks,
+            matched_frameworks=matched_frameworks,
+            gateway=gateway,
+            force_refresh=force_refresh,
+        )
         justification = justify_assessment(
             gap,
-            ollama,
+            gateway,
             scores=scores | {"overall": overall_score},
             matched_datasets=matched_datasets,
             matched_benchmarks=matched_benchmarks,
@@ -102,6 +123,8 @@ def run_feasibility_assessment(
             "complexity": complexity.raw,
             "maturity": maturity.raw,
             "justification": justification.raw,
+            "researcher_reasoning": research.reasoning_steps,
+            "attackability_reasoning": attackability.reasoning_steps,
             "cache": {
                 "cost": cost.cached,
                 "complexity": complexity.cached,
@@ -131,12 +154,15 @@ def run_feasibility_assessment(
                     "matched_benchmarks": matched_benchmarks,
                     "matched_frameworks": matched_frameworks,
                     "justification": justification.justification,
+                    "is_attackable": attackability.is_attackable,
+                    "attackable_reasoning": attackability.reasoning,
+                    "area_constraints": attackability.area_constraints,
                     "config": {
                         "weights": normalized_weights,
-                        "llm_model": ollama.model,
-                        "prompt_version": ollama.prompt_version,
+                        "llm_model": gateway.model,
+                        "prompt_version": gateway.prompt_version,
                     },
-                    "llm_model": ollama.model,
+                    "llm_model": gateway.model,
                     "llm_raw": llm_raw,
                 },
             )

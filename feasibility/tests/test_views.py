@@ -9,15 +9,16 @@ from rest_framework.test import APIClient
 
 from feasibility.models import FeasibilityAssessment
 from gaps.models import Gap, GapDetectionJob
-from gaps.services.llm_client import OllamaClient
 from mapping.models import Entity, MappingJob
 from projects.testing import make_project
 
 
-class FakeOllama(OllamaClient):
+class FakeGateway:
+    """LLMGateway stub returning canned feasibility JSON by prompt kind."""
+
     def __init__(self):
         self.model = "fake-model"
-        self.base_url = "http://fake"
+        self.base_url = ""
         self.prompt_version = "feasibility-test"
 
     def chat_json(
@@ -26,6 +27,8 @@ class FakeOllama(OllamaClient):
         kind: str,
         system: str,
         user: str,
+        schema: Any = None,
+        max_tokens: int | None = None,
         force_refresh: bool = False,
     ) -> tuple[dict[str, Any], bool]:
         if kind == "feasibility-cost":
@@ -62,7 +65,7 @@ class FeasibilityEndpointTests(TestCase):
         )
 
     def test_assess_endpoint_runs_pipeline(self):
-        with patch("feasibility.views.build_ollama", return_value=FakeOllama()):
+        with patch("feasibility.views.build_gateway", return_value=FakeGateway()):
             resp = self.client.post(
                 reverse("feasibility-assess"),
                 {"gap_detection_job_id": self.job.id},
@@ -128,7 +131,7 @@ class FeasibilityEndpointTests(TestCase):
         self.assertIn("must be 'success'", resp.data["detail"])
 
     def test_rejects_unknown_weight_key(self):
-        with patch("feasibility.views.build_ollama", return_value=FakeOllama()):
+        with patch("feasibility.views.build_gateway", return_value=FakeGateway()):
             resp = self.client.post(
                 reverse("feasibility-assess"),
                 {
@@ -141,7 +144,7 @@ class FeasibilityEndpointTests(TestCase):
         self.assertIn("bogus", resp.data["detail"])
 
     def test_rejects_all_zero_weights(self):
-        with patch("feasibility.views.build_ollama", return_value=FakeOllama()):
+        with patch("feasibility.views.build_gateway", return_value=FakeGateway()):
             resp = self.client.post(
                 reverse("feasibility-assess"),
                 {
@@ -161,7 +164,7 @@ class FeasibilityEndpointTests(TestCase):
         self.assertIn("greater than zero", resp.data["detail"])
 
     def test_force_refresh_is_accepted(self):
-        with patch("feasibility.views.build_ollama", return_value=FakeOllama()):
+        with patch("feasibility.views.build_gateway", return_value=FakeGateway()):
             resp = self.client.post(
                 reverse("feasibility-assess"),
                 {
@@ -174,7 +177,6 @@ class FeasibilityEndpointTests(TestCase):
         self.assertEqual(resp.data["assessed_count"], 1)
 
     def test_max_gaps_limits_assessed_count(self):
-        # Add a second gap; max_gaps=1 should keep only the higher rarity.
         Gap.objects.create(
             job=self.job,
             type=Gap.Type.RARE_COMBINATION,
@@ -182,7 +184,7 @@ class FeasibilityEndpointTests(TestCase):
             rarity_score=0.3,
             summary="Second gap",
         )
-        with patch("feasibility.views.build_ollama", return_value=FakeOllama()):
+        with patch("feasibility.views.build_gateway", return_value=FakeGateway()):
             resp = self.client.post(
                 reverse("feasibility-assess"),
                 {"gap_detection_job_id": self.job.id, "max_gaps": 1},
