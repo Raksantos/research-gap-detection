@@ -1,58 +1,99 @@
+# =============================================================================
+# Research Gap Detection — backend
+# Run `make` or `make help` to list the available targets.
+# =============================================================================
+
 PYTHON ?= uv run python
 PYTEST ?= uv run pytest
-TEST_PATHS ?= accounts/tests/ projects/tests/ ingestion/tests/ mapping/tests/ gaps/tests/ feasibility/tests/ agents/tests/
-TEST_COV_APPS ?= accounts projects ingestion mapping gaps feasibility agents
-TEST_PARALLEL ?= auto
+RUFF   ?= uv run ruff
+
+TEST_PATHS         ?= accounts/tests/ projects/tests/ ingestion/tests/ mapping/tests/ gaps/tests/ feasibility/tests/ agents/tests/ evaluation/tests/
+TEST_COV_APPS      ?= accounts projects ingestion mapping gaps feasibility agents evaluation
+TEST_PARALLEL      ?= auto
 TEST_COV_FAIL_UNDER ?= 80
-TEST_DB_ENV ?= POSTGRES_DB= POSTGRES_USER= POSTGRES_PASSWORD= POSTGRES_HOST= POSTGRES_PORT=
-COV_ARGS = $(foreach app,$(TEST_COV_APPS),--cov=$(app))
+TEST_DB_ENV        ?= POSTGRES_DB= POSTGRES_USER= POSTGRES_PASSWORD= POSTGRES_HOST= POSTGRES_PORT=
+COV_ARGS            = $(foreach app,$(TEST_COV_APPS),--cov=$(app))
 
-.PHONY: format db run development down migrate makemigrations restart_db restart_project restart test test_django test_serial test_postgres
+.DEFAULT_GOAL := help
 
-format:
-	ruff format .
+.PHONY: help install run seed migrate makemigrations \
+        format lint check \
+        test test-serial test-django test-postgres \
+        schema \
+        infra infra-local db development down restart restart-db restart-project
 
-db:
-	docker compose up -d db
+# --- Help --------------------------------------------------------------------
+help: ## Show this help
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
+		| awk 'BEGIN {FS = ":.*?## "} {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
-run:
-	python3 manage.py runserver localhost:8000
+# --- Setup & run -------------------------------------------------------------
+install: ## Install dependencies (uv sync)
+	uv sync
 
-development:
-	docker compose up --build
+run: ## Run the dev server on :8000
+	$(PYTHON) manage.py runserver localhost:8000
 
-down:
-	docker compose down
+seed: ## Seed the demo dataset (user, project, corpus, gaps, run)
+	$(PYTHON) manage.py seed_demo
 
-migrate:
-	python3 manage.py migrate
+migrate: ## Apply database migrations
+	$(PYTHON) manage.py migrate
 
+makemigrations: ## Create migrations from model changes
+	$(PYTHON) manage.py makemigrations
 
-makemigrations:
-	python3 manage.py makemigrations
+# --- Quality -----------------------------------------------------------------
+format: ## Format code (ruff format)
+	$(RUFF) format .
 
-test:
+lint: ## Lint code (ruff check)
+	$(RUFF) check .
+
+check: lint test ## Lint, then run the test suite
+
+# --- Tests -------------------------------------------------------------------
+test: ## Run the test suite with coverage (parallel, SQLite)
 	$(TEST_DB_ENV) $(PYTEST) --ds=core.settings -n $(TEST_PARALLEL) -s --disable-warnings $(TEST_PATHS) $(COV_ARGS) --cov-report=term-missing --cov-fail-under=$(TEST_COV_FAIL_UNDER)
 
-test_django:
-	$(TEST_DB_ENV) $(PYTHON) manage.py test --parallel $(TEST_PARALLEL)
-
-test_serial:
+test-serial: ## Run the test suite serially (no coverage gate)
 	$(TEST_DB_ENV) $(PYTEST) --ds=core.settings -s --disable-warnings $(TEST_PATHS)
 
-test_postgres:
+test-django: ## Run tests via Django's test runner
+	$(TEST_DB_ENV) $(PYTHON) manage.py test --parallel $(TEST_PARALLEL)
+
+test-postgres: ## Run the test suite against Postgres (no SQLite override)
 	$(PYTEST) --ds=core.settings -n $(TEST_PARALLEL) -s --disable-warnings $(TEST_PATHS) $(COV_ARGS) --cov-report=term-missing --cov-fail-under=$(TEST_COV_FAIL_UNDER)
 
-restart_db:
+# --- API contract ------------------------------------------------------------
+schema: ## Regenerate the OpenAPI schema (openapi/schema.json)
+	@mkdir -p openapi
+	$(PYTHON) manage.py spectacular --file openapi/schema.json
+
+# --- Docker / infrastructure -------------------------------------------------
+infra: ## Start Postgres + Redis (remote LLM) in Docker
+	docker compose up -d db redis
+
+infra-local: ## Start Postgres + Redis + a local Ollama model server
+	docker compose --profile local-llm up -d db redis ollama
+
+db: ## Start only Postgres in Docker
+	docker compose up -d db
+
+development: ## Build and start the full stack in Docker
+	docker compose up --build
+
+down: ## Stop the Docker stack
+	docker compose down
+
+restart-db: ## Recreate the Postgres container
 	docker compose down
 	docker compose up -d db
 
-restart_project:
-	python3 manage.py migrate
-	python3 manage.py runserver localhost:8000
+restart-project: ## Migrate, then run the dev server
+	$(PYTHON) manage.py migrate
+	$(PYTHON) manage.py runserver localhost:8000
 
-restart:
-	make restart_db && sleep 2 && make restart_project
-
-infra:
-	docker compose up -d db redis ollama
+restart: restart-db ## Recreate the DB, then migrate and run
+	@sleep 2
+	$(MAKE) restart-project
