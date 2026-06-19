@@ -43,8 +43,6 @@ class ProjectDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     def _get_object(self, request: Request, project_id: int) -> Project:
-        # Scoped by owner: another user's project is indistinguishable from a
-        # missing one (404), so existence never leaks across accounts.
         return get_object_or_404(Project, pk=project_id, owner=request.user)
 
     @extend_schema(

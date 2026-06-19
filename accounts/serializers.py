@@ -26,8 +26,6 @@ class RegisterSerializer(serializers.ModelSerializer):
         fields = ["id", "username", "email", "password"]
 
     def validate_username(self, value: str) -> str:
-        # Normalize so registration and (case-sensitive) login agree on the
-        # stored username; otherwise "Rodrigo" registers but "rodrigo" can't log in.
         value = value.strip().lower()
         if User.objects.filter(username__iexact=value).exists():
             raise serializers.ValidationError(

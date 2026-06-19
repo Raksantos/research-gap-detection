@@ -41,7 +41,6 @@ class AuthFlowTests(TestCase):
         )
         self.assertEqual(resp.status_code, 201)
         self.assertEqual(resp.json()["username"], "rodrigo")
-        # The normalized name is what a (case-sensitive) login will look up.
         self.assertTrue(User.objects.filter(username="rodrigo").exists())
 
     def test_register_rejects_case_insensitive_duplicate(self):
