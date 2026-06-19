@@ -16,11 +16,7 @@ class SpearmanTests(SimpleTestCase):
         self.assertAlmostEqual(rho, -1.0)
 
     def test_tie_corrected(self):
-        # With ties the textbook 1 - 6*sum(d^2)/n(n^2-1) formula is wrong;
-        # scipy uses the average-rank Pearson definition. Known value below.
         rho, _ = metrics.spearman([1, 1, 2, 3], [1, 2, 2, 3])
-        # Ranks x -> [1.5, 1.5, 3, 4]; y -> [1, 2.5, 2.5, 4]; Pearson of those
-        # is cov/var = 3.75/4.5 = 0.8333 (the naive tie-blind formula gives 0.8).
         self.assertAlmostEqual(rho, 0.8333333333333335, places=6)
 
     def test_constant_input_returns_none(self):
@@ -42,7 +38,6 @@ class KendallTests(SimpleTestCase):
         self.assertAlmostEqual(tau, 1.0)
 
     def test_tie_corrected_taub(self):
-        # tau-b handles the tie in x; result is a known fraction, not nan.
         tau, _ = metrics.kendall_tau([1, 1, 2, 3], [1, 2, 2, 3])
         self.assertIsNotNone(tau)
         self.assertTrue(0 < tau < 1)
@@ -59,7 +54,6 @@ class PrecisionRecallTests(SimpleTestCase):
         self.assertAlmostEqual(metrics.precision_at_k(ranked, relevant, 4), 0.5)
 
     def test_precision_short_ranking_divides_by_available(self):
-        # Only 2 items but k=5: divide by 2, not 5.
         self.assertAlmostEqual(metrics.precision_at_k([1, 2], {1}, 5), 0.5)
 
     def test_recall_at_k(self):
@@ -75,7 +69,6 @@ class PrecisionRecallTests(SimpleTestCase):
 
 class AveragePrecisionTests(SimpleTestCase):
     def test_known_value(self):
-        # Relevant at positions 1 and 3: AP = (1/1 + 2/3) / 2.
         ranked = [1, 2, 3, 4]
         ap = metrics.average_precision(ranked, {1, 3})
         self.assertAlmostEqual(ap, (1.0 + 2 / 3) / 2)
@@ -100,7 +93,6 @@ class NdcgTests(SimpleTestCase):
 
     def test_known_value(self):
         gains = {1: 3.0, 2: 2.0, 3: 1.0}
-        # DCG([3,1,2]) with discounts log2(2),log2(3),log2(4):
         dcg = 1.0 / math.log2(2) + 3.0 / math.log2(3) + 2.0 / math.log2(4)
         idcg = 3.0 / math.log2(2) + 2.0 / math.log2(3) + 1.0 / math.log2(4)
         self.assertAlmostEqual(metrics.ndcg_at_k([3, 1, 2], gains, 3), dcg / idcg)

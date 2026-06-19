@@ -17,7 +17,6 @@ class EvaluateJobNoLabelsTests(TestCase):
         self.assertEqual(result["coverage"]["labeled_gaps"], 0)
         self.assertEqual(result["quality"], {})
         self.assertIn("no expert labels", result["quality_note"])
-        # Divergence of each baseline from the full system is still reported.
         self.assertIn("retrieval_only", result["descriptive"])
         self.assertIsNotNone(
             result["descriptive"]["retrieval_only"]["spearman_vs_full"]
@@ -38,8 +37,6 @@ class EvaluateJobNoLabelsTests(TestCase):
 class EvaluateJobWithLabelsTests(TestCase):
     def setUp(self):
         self.job = make_job()
-        # Build gaps whose feasibility-driven full-system order matches expert
-        # relevance, so the full system should correlate positively.
         self.high = make_gap(self.job, rarity=0.9, support=5, feasibility=0.9)
         self.mid = make_gap(self.job, rarity=0.5, support=3, feasibility=0.5)
         self.low = make_gap(self.job, rarity=0.1, support=1, feasibility=0.1)
@@ -50,7 +47,6 @@ class EvaluateJobWithLabelsTests(TestCase):
     def test_quality_computed(self):
         result = evaluate_job(self.job, k_values=(2,), persist=False)
         self.assertEqual(result["coverage"]["labeled_gaps"], 3)
-        # high (rel 5) is relevant; low is trivial+rel1 so excluded.
         self.assertEqual(result["coverage"]["relevant_gaps"], 1)
         full = result["quality"]["full_system"]
         self.assertAlmostEqual(full["spearman"], 1.0)
@@ -61,9 +57,8 @@ class EvaluateJobWithLabelsTests(TestCase):
 
     def test_multi_evaluator_aggregation(self):
         e2 = make_user("e2")
-        # second evaluator rates 'mid' higher; mean should be (3+5)/2 = 4.
         label_gap(self.mid, relevance=5, evaluator=e2)
         labels = aggregate_labels(self.job)
-        self.assertEqual(labels["__evaluators__"], 1)  # only e2 has an id set
+        self.assertEqual(labels["__evaluators__"], 1)
         self.assertAlmostEqual(labels[self.mid.id]["relevance"], 4.0)
         self.assertEqual(labels[self.mid.id]["n_labels"], 2)

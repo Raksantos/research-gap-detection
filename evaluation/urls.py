@@ -7,8 +7,6 @@ from evaluation.views import (
     ExpertLabelsView,
 )
 
-app_name = "evaluation"
-
 urlpatterns = [
     path("run/", EvaluateView.as_view(), name="evaluation-run"),
     path("runs/", EvaluationRunsView.as_view(), name="evaluation-runs"),

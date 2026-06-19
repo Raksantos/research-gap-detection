@@ -23,15 +23,11 @@ class ExpertLabel(models.Model):
         blank=True,
         related_name="expert_labels",
     )
-    # Graded relevance (1 = irrelevant, 5 = highly relevant). Drives the
-    # rank-correlation metrics and the graded nDCG gain.
     relevance = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(5)]
     )
     is_plausible = models.BooleanField(default=False)
     is_novel = models.BooleanField(default=False)
-    # A gap the expert considers a trivial/known absence rather than a real
-    # opportunity (paper Section VIII.C names trivial gaps as the central risk).
     is_trivial = models.BooleanField(default=False)
     notes = models.TextField(blank=True, default="")
 

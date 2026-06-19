@@ -142,8 +142,6 @@ class EvaluationRunDetailView(APIView):
                 {"detail": "evaluation run not found"},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        # Return the stored metrics table top-level so this matches the shape
-        # returned by POST /run/, with the run's own id/created_at merged in.
         payload = {**run.metrics, "id": run.id, "created_at": run.created_at}
         return Response(payload, status=status.HTTP_200_OK)
 

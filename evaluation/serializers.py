@@ -38,7 +38,6 @@ class EvaluationResultSerializer(serializers.Serializer):
     quality_note = serializers.CharField(allow_blank=True)
     deferred_strategies = serializers.JSONField()
     evaluation_run_id = serializers.IntegerField(required=False)
-    # Present only on the retrieve endpoint.
     id = serializers.IntegerField(required=False)
     created_at = serializers.DateTimeField(required=False)
 

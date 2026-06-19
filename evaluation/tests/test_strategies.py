@@ -10,11 +10,8 @@ from ._factories import make_gap, make_job
 class StrategyTests(TestCase):
     def setUp(self):
         self.job = make_job()
-        # high rarity, low support, high feasibility
         self.g1 = make_gap(self.job, rarity=0.9, support=1, feasibility=0.8)
-        # low rarity, high support, no feasibility assessment
         self.g2 = make_gap(self.job, rarity=0.2, support=5, feasibility=None)
-        # mid everything
         self.g3 = make_gap(self.job, rarity=0.5, support=3, feasibility=0.4)
         self.gaps = [self.g1, self.g2, self.g3]
 
@@ -30,8 +27,6 @@ class StrategyTests(TestCase):
 
     def test_no_feasibility_ignores_feasibility_term(self):
         scores = strategies.no_feasibility(self.gaps)
-        # Two gaps with identical rarity/support but different feasibility must
-        # score the same under this ablation.
         a = make_gap(self.job, rarity=0.5, support=2, feasibility=0.1)
         b = make_gap(self.job, rarity=0.5, support=2, feasibility=0.9)
         scores = strategies.no_feasibility([a, b])
@@ -50,5 +45,4 @@ class StrategyTests(TestCase):
 
     def test_order_from_scores_is_deterministic_with_ties(self):
         order = strategies.order_from_scores({3: 1.0, 1: 1.0, 2: 2.0})
-        # 2 first (highest); ties broken by ascending id -> 1 then 3.
         self.assertEqual(order, [2, 1, 3])

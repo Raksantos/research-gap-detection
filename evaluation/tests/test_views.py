@@ -13,7 +13,6 @@ class EvaluationViewTests(APITestCase):
         self.g1 = make_gap(self.job, rarity=0.9, support=5, feasibility=0.9)
         self.g2 = make_gap(self.job, rarity=0.2, support=1, feasibility=0.2)
 
-        # A job owned by someone else, for scoping checks.
         self.other = make_job(owner=make_user("intruder"))
         self.other_gap = make_gap(self.other, rarity=0.5, support=2, feasibility=0.5)
 
@@ -45,7 +44,6 @@ class EvaluationViewTests(APITestCase):
         self.assertEqual(resp.data["total"], 2)
         self.assertEqual(ExpertLabel.objects.count(), 2)
 
-        # Re-labeling the same gap overwrites, not duplicates.
         resp = self.client.post(
             "/api/evaluation/labels/",
             {"labels": [{"gap_id": self.g1.id, "relevance": 3}]},
@@ -77,7 +75,6 @@ class EvaluationViewTests(APITestCase):
 
         detail = self.client.get(f"/api/evaluation/runs/{run_id}/")
         self.assertEqual(detail.status_code, 200)
-        # Same top-level shape as POST /run/ (the metrics table, not nested).
         self.assertIn("descriptive", detail.data)
         self.assertEqual(detail.data["id"], run_id)
 

@@ -29,10 +29,6 @@ from evaluation.strategies import (
 )
 from gaps.models import Gap, GapDetectionJob
 
-# A gap counts as "relevant" for precision/recall when experts rate it at least
-# this mean relevance and do not predominantly call it trivial. Both knobs are
-# overridable per run and echoed into the result so the definition is explicit
-# rather than a buried magic constant (paper Section VIII.C).
 DEFAULT_MIN_RELEVANCE = 4.0
 DEFAULT_MAX_TRIVIAL_FRACTION = 0.5
 DEFAULT_K_VALUES = (5, 10)
