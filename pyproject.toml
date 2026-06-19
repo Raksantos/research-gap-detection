@@ -1,8 +1,14 @@
 [project]
 name = "research-gap-detection"
-version = "0.1.0"
-description = "Add your description here"
+version = "1.0.0"
+description = "Autonomous multi-agent system for research gap detection and prioritization in scientific literature."
 readme = "README.md"
+license = "MIT"
+authors = [
+    { name = "Bruna Falcucci" },
+    { name = "Bruno Lemos" },
+    { name = "Rodrigo Santos" },
+]
 requires-python = ">=3.14"
 dependencies = [
     "django>=6.0.4",
@@ -29,6 +35,9 @@ dependencies = [
     "psycopg-pool>=3.2",
     "pgvector>=0.3",
     "scipy>=1.16",
+    "pydantic>=2.13.4",
+    "pymupdf>=1.27.2.3",
+    "whitenoise>=6.12.0",
 ]
 
 [dependency-groups]
