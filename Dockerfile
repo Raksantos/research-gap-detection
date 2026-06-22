@@ -31,7 +31,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 
 # Collect static (admin assets) so WhiteNoise can serve them in production.
-RUN python manage.py collectstatic --noinput
+# Use the venv interpreter explicitly: the builder stage does not put
+# /app/.venv/bin on PATH (only the runtime stage does).
+RUN /app/.venv/bin/python manage.py collectstatic --noinput
 
 # ---------- Runtime ----------
 FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime

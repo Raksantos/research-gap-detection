@@ -20,6 +20,7 @@ dependencies = [
     "httpx>=0.28.1",
     "psycopg[binary]>=3.3.3",
     "rapidfuzz>=3.14.5",
+    "torch>=2.12",
     "sentence-transformers>=3.3.1",
     "bertopic>=0.17.0",
     "tenacity>=9.1.4",
@@ -39,6 +40,16 @@ dependencies = [
     "pymupdf>=1.27.2.3",
     "whitenoise>=6.12.0",
 ]
+
+# The app runs CPU-only inference (no GPU passthrough in docker-compose), so pull
+# torch from the PyTorch CPU index to avoid ~3-5 GB of unused CUDA/nvidia wheels.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [dependency-groups]
 dev = [
