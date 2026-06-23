@@ -18,10 +18,10 @@ The set covers the full system plus the baselines/ablations named in the paper:
 * ``no_prioritization`` - ablation: the gap-detection output order (by rarity),
                         i.e. the ordering before the prioritization agent runs.
 
-``single_agent`` (a single-prompt LLM baseline, the fourth name in Section
-VIII.C) is intentionally deferred: it requires an LLM call and a dedicated
-prompt, so it is registered in ``DEFERRED_STRATEGIES`` rather than silently
-dropped.
+``single_agent`` (a single-prompt LLM baseline) is computed out of band by
+``evaluation.single_prompt.rank_single_prompt`` (one LLM call) and stored on the
+job; :func:`evaluation.services.evaluate_job` merges it into the comparison when
+present, so the pure ranking path here stays free of any LLM call.
 """
 
 from __future__ import annotations
@@ -78,13 +78,9 @@ STRATEGIES: dict[str, Strategy] = {
 }
 
 FULL_SYSTEM = "full_system"
+SINGLE_AGENT = "single_agent"
 
-DEFERRED_STRATEGIES: dict[str, str] = {
-    "single_agent": (
-        "single-prompt LLM baseline (paper Section VIII.C); requires an LLM call "
-        "and dedicated prompt, not yet implemented"
-    ),
-}
+DEFERRED_STRATEGIES: dict[str, str] = {}
 
 
 def order_from_scores(scores: ScoreMap) -> list[int]:

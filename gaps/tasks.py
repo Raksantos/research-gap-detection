@@ -65,6 +65,7 @@ def execute_gap_detection_job(
     max_gaps: int | None = None,
     *,
     use_agents: bool = False,
+    use_dedup: bool = False,
 ) -> dict[str, Any]:
     """Run the gap-detection pipeline for an existing job, synchronously.
 
@@ -98,6 +99,11 @@ def execute_gap_detection_job(
 
     gateway = build_gateway(llm_model, prompt_version=PROMPT_VERSION)
     drafter = _build_agent_drafter(gateway) if use_agents else None
+    dedup_embedder = None
+    if use_dedup:
+        from mapping.services.embed import SentenceTransformerEmbedder
+
+        dedup_embedder = SentenceTransformerEmbedder()
     run_gap_detection_pipeline(
         job,
         job.mapping_job,
@@ -105,6 +111,7 @@ def execute_gap_detection_job(
         rarity_config=RarityConfig(),
         max_gaps=max_gaps,
         drafter=drafter,
+        dedup_embedder=dedup_embedder,
     )
     job.refresh_from_db()
     return {"job_id": job.id, "status": job.status, "stats": job.stats}

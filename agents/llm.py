@@ -71,6 +71,13 @@ class LLMGateway:
             )
         self.prompt_version = prompt_version
         self._completion = completion_fn or litellm.completion
+        self.usage: dict[str, float] = {
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "cost_usd": 0.0,
+        }
 
     @property
     def base_url(self) -> str:
@@ -147,7 +154,9 @@ class LLMGateway:
         Raises:
             ValueError: If the completion content is not valid JSON.
         """
-        content = self._completion_content(system, user, max_tokens)
+        resp = self._complete(system, user, max_tokens)
+        self._account(resp)
+        content = resp["choices"][0]["message"]["content"]
         try:
             return json.loads(content)
         except json.JSONDecodeError as exc:
@@ -160,10 +169,8 @@ class LLMGateway:
         wait=wait_exponential(multiplier=1, min=1, max=8),
         reraise=True,
     )
-    def _completion_content(
-        self, system: str, user: str, max_tokens: int | None
-    ) -> str:
-        """Perform a single completion and return the message content.
+    def _complete(self, system: str, user: str, max_tokens: int | None) -> Any:
+        """Perform a single completion and return the raw response.
 
         Retries transient failures with exponential backoff before propagating so
         the caller can fail the job.
@@ -184,8 +191,37 @@ class LLMGateway:
             kwargs["timeout"] = float(timeout)
         if max_tokens is not None:
             kwargs["max_tokens"] = max_tokens
-        resp = self._completion(**kwargs)
-        return resp["choices"][0]["message"]["content"]
+        return self._completion(**kwargs)
+
+    def _account(self, resp: Any) -> None:
+        """Accumulate token usage and estimated cost from a completion response.
+
+        Best-effort and never raises: providers and the test fakes may omit usage
+        or be unknown to the cost table, in which case the missing parts count as
+        zero so a real call is still tallied.
+        """
+        try:
+            usage = getattr(resp, "usage", None)
+            if usage is None and hasattr(resp, "get"):
+                usage = resp.get("usage")
+            if hasattr(usage, "model_dump"):
+                usage = usage.model_dump()
+            usage = usage if isinstance(usage, dict) else {}
+            prompt = int(usage.get("prompt_tokens", 0) or 0)
+            completion = int(usage.get("completion_tokens", 0) or 0)
+            total = int(usage.get("total_tokens", 0) or (prompt + completion))
+        except Exception:
+            prompt = completion = total = 0
+        cost = 0.0
+        try:
+            cost = float(litellm.completion_cost(completion_response=resp) or 0.0)
+        except Exception:
+            cost = 0.0
+        self.usage["calls"] += 1
+        self.usage["prompt_tokens"] += prompt
+        self.usage["completion_tokens"] += completion
+        self.usage["total_tokens"] += total
+        self.usage["cost_usd"] = round(self.usage["cost_usd"] + cost, 6)
 
 
 def build_gateway(

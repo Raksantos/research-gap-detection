@@ -1,0 +1,630 @@
+{
+  "theme": "large language model agents for software engineering",
+  "slug": "llm-agents-se",
+  "sources": [
+    "openalex"
+  ],
+  "limit": 120,
+  "max_gaps": 20,
+  "ingested": 118,
+  "per_source": {
+    "openalex": 120
+  },
+  "mapping_stats": {
+    "documents": 118,
+    "embedded": 79,
+    "clusters": 5,
+    "clustered_documents": 79,
+    "noise_documents": 39,
+    "entities_new": 20,
+    "links_new": 76,
+    "cooccurrence_edges": 80,
+    "cooccurrence_documents": 29
+  },
+  "system_job_id": 12,
+  "baseline_job_id": 13,
+  "gap_stats": {
+    "documents": 118,
+    "progress": {
+      "stage": "classifying",
+      "done": 118,
+      "total": 118
+    },
+    "rare_pairs": 3,
+    "regex_hits": 24,
+    "llm_calls": 68,
+    "llm_cache_hits": 37,
+    "gaps_created": 3,
+    "deduped": 0,
+    "agents": {
+      "writer_calls": 3,
+      "reviewer_calls": 3,
+      "reviewer_rewrites": 2,
+      "reasoning_samples": [
+        [
+          "There is a noted lack of literature on how to effectively integrate fine-tuning with information retrieval for non-AI experts.",
+          "The imperative for continued innovation suggests that current methodologies may not be fully optimized or accessible for practical application.",
+          "This highlights a gap in bridging the expertise between these two areas, especially for professionals who may not have advanced knowledge in AI.",
+          "Identify the core entities: fine-tuning and information retrieval.",
+          "Assess the draft summary for clarity and specificity regarding the gap identified.",
+          "Review the draft rationale to ensure it relates directly to the provided evidence excerpts.",
+          "Check if the draft concretely supports its claims with factual grounding.",
+          "Evaluate the relevance of the excerpts in supporting the overall argument in the draft."
+        ],
+        [
+          "Consider the capabilities of Transformer models like ChatGPT.",
+          "Analyze the specificity of ChatGPT's abilities in relation to Question Answering.",
+          "Identify whether the literature discusses the effectiveness of Transformer models in delivering accurate answers within a broader context.",
+          "The draft summary identifies a gap in understanding the performance of Transformer models like ChatGPT in Question Answering.",
+          "It asserts that while ChatGPT provides contextual answers, there is a lack of detailed metrics on accuracy.",
+          "The rationale expands on this by noting that the existing literature lacks a quantitative assessment of these models in the Question Answering paradigm.",
+          "The draft connects the gap in understanding with the implications of Transformer architectures for accuracy and efficiency in answering questions.",
+          "The evidence excerpt supports the claim about ChatGPT's capability but does not provide specific metrics or assessments that address the identified gap."
+        ],
+        [
+          "GPT-3 shows capabilities in providing context and logic in its answers.",
+          "Question Answering as a task requires clear and precise responses based on given inputs.",
+          "There is an implication of the need for improved consistency in the relationship between contextual understanding and answer precision.",
+          "The draft summary identifies a specific gap in understanding the relationship between GPT-3's contextual abilities and its performance in Question Answering tasks, which is relevant.",
+          "The draft rationale elaborates on the summary, noting GPT-3's abilities while also highlighting the lack of clarity on how these relate to structured Question Answering, which is a critical component of the research gap.",
+          "The evidence excerpt provided supports the claim about GPT-3's capacity for providing logical and contextual answers.",
+          "However, the draft does not specify the types of research methods or frameworks that could be used to investigate this gap, leaving it somewhat vague.",
+          "Overall, while the draft captures an important gap, it lacks depth in detailing specific research approaches or implications of the gap that would guide future research."
+        ]
+      ]
+    },
+    "llm_usage": {
+      "calls": 74,
+      "prompt_tokens": 28234,
+      "completion_tokens": 7429,
+      "total_tokens": 35663,
+      "cost_usd": 0.008692
+    }
+  },
+  "feasibility_assessed": 3,
+  "system_judgement": {
+    "n": 3,
+    "mean_relevance": 3.667,
+    "useful_frac": 0.667,
+    "plausible_frac": 1.0,
+    "novel_frac": 1.0,
+    "trivial_frac": 0.0
+  },
+  "baseline_judgement": {
+    "n": 19,
+    "mean_relevance": 2.947,
+    "useful_frac": 0.0,
+    "plausible_frac": 1.0,
+    "novel_frac": 0.947,
+    "trivial_frac": 0.053
+  },
+  "system_grounding": {
+    "n": 3,
+    "grounded_frac": 1.0,
+    "mean_evidence": 1.333
+  },
+  "baseline_grounding": {
+    "n": 19,
+    "grounded_frac": 0.0,
+    "mean_evidence": 0.0
+  },
+  "metrics": {
+    "job_id": 12,
+    "config": {
+      "k_values": [
+        5,
+        10
+      ],
+      "min_relevance": 4.0,
+      "max_trivial_fraction": 0.5,
+      "relevant_set_definition": "mean relevance >= 4.0 and trivial_fraction <= 0.5",
+      "strategies": [
+        "full_system",
+        "retrieval_only",
+        "no_feasibility",
+        "no_prioritization"
+      ]
+    },
+    "coverage": {
+      "total_gaps": 3,
+      "labeled_gaps": 3,
+      "relevant_gaps": 2,
+      "evaluators": 1
+    },
+    "descriptive": {
+      "retrieval_only": {
+        "spearman_vs_full": null,
+        "kendall_vs_full": null
+      },
+      "no_feasibility": {
+        "spearman_vs_full": 0.5,
+        "kendall_vs_full": 0.33333333333333337
+      },
+      "no_prioritization": {
+        "spearman_vs_full": 0.5,
+        "kendall_vs_full": 0.33333333333333337
+      },
+      "single_agent": {
+        "spearman_vs_full": 0.5,
+        "kendall_vs_full": 0.33333333333333337
+      }
+    },
+    "quality": {
+      "full_system": {
+        "spearman": 0.0,
+        "spearman_p": 1.0,
+        "kendall": 0.0,
+        "kendall_p": 1.0,
+        "precision_at": {
+          "5": 0.6666666666666666,
+          "10": 0.6666666666666666
+        },
+        "recall_at": {
+          "5": 1.0,
+          "10": 1.0
+        },
+        "map": 0.8333333333333333,
+        "ndcg_at": {
+          "5": 0.9836821611850634,
+          "10": 0.9836821611850634
+        }
+      },
+      "retrieval_only": {
+        "spearman": null,
+        "spearman_p": null,
+        "kendall": null,
+        "kendall_p": null,
+        "precision_at": {
+          "5": 0.6666666666666666,
+          "10": 0.6666666666666666
+        },
+        "recall_at": {
+          "5": 1.0,
+          "10": 1.0
+        },
+        "map": 0.5833333333333333,
+        "ndcg_at": {
+          "5": 0.9376847570173164,
+          "10": 0.9376847570173164
+        }
+      },
+      "no_feasibility": {
+        "spearman": -0.8660254037844387,
+        "spearman_p": 0.33333333333333326,
+        "kendall": -0.816496580927726,
+        "kendall_p": 0.22067136191984693,
+        "precision_at": {
+          "5": 0.6666666666666666,
+          "10": 0.6666666666666666
+        },
+        "recall_at": {
+          "5": 1.0,
+          "10": 1.0
+        },
+        "map": 0.5833333333333333,
+        "ndcg_at": {
+          "5": 0.9376847570173164,
+          "10": 0.9376847570173164
+        }
+      },
+      "no_prioritization": {
+        "spearman": -0.8660254037844387,
+        "spearman_p": 0.33333333333333326,
+        "kendall": -0.816496580927726,
+        "kendall_p": 0.22067136191984693,
+        "precision_at": {
+          "5": 0.6666666666666666,
+          "10": 0.6666666666666666
+        },
+        "recall_at": {
+          "5": 1.0,
+          "10": 1.0
+        },
+        "map": 0.5833333333333333,
+        "ndcg_at": {
+          "5": 0.9376847570173164,
+          "10": 0.9376847570173164
+        }
+      },
+      "single_agent": {
+        "spearman": -0.8660254037844387,
+        "spearman_p": 0.33333333333333326,
+        "kendall": -0.816496580927726,
+        "kendall_p": 0.22067136191984693,
+        "precision_at": {
+          "5": 0.6666666666666666,
+          "10": 0.6666666666666666
+        },
+        "recall_at": {
+          "5": 1.0,
+          "10": 1.0
+        },
+        "map": 0.5833333333333333,
+        "ndcg_at": {
+          "5": 0.9376847570173164,
+          "10": 0.9376847570173164
+        }
+      }
+    },
+    "quality_note": "",
+    "deferred_strategies": {},
+    "evaluation_run_id": 5
+  },
+  "report_metrics": {
+    "runtime_seconds": 182.571979,
+    "total_gaps": 3,
+    "assessed_gaps": 3,
+    "ranked_gaps": 3,
+    "abstained": 0,
+    "pipeline_stats": {
+      "documents": 118,
+      "progress": {
+        "stage": "classifying",
+        "done": 118,
+        "total": 118
+      },
+      "rare_pairs": 3,
+      "regex_hits": 24,
+      "llm_calls": 68,
+      "llm_cache_hits": 37,
+      "gaps_created": 3,
+      "deduped": 0,
+      "agents": {
+        "writer_calls": 3,
+        "reviewer_calls": 3,
+        "reviewer_rewrites": 2,
+        "reasoning_samples": [
+          [
+            "There is a noted lack of literature on how to effectively integrate fine-tuning with information retrieval for non-AI experts.",
+            "The imperative for continued innovation suggests that current methodologies may not be fully optimized or accessible for practical application.",
+            "This highlights a gap in bridging the expertise between these two areas, especially for professionals who may not have advanced knowledge in AI.",
+            "Identify the core entities: fine-tuning and information retrieval.",
+            "Assess the draft summary for clarity and specificity regarding the gap identified.",
+            "Review the draft rationale to ensure it relates directly to the provided evidence excerpts.",
+            "Check if the draft concretely supports its claims with factual grounding.",
+            "Evaluate the relevance of the excerpts in supporting the overall argument in the draft."
+          ],
+          [
+            "Consider the capabilities of Transformer models like ChatGPT.",
+            "Analyze the specificity of ChatGPT's abilities in relation to Question Answering.",
+            "Identify whether the literature discusses the effectiveness of Transformer models in delivering accurate answers within a broader context.",
+            "The draft summary identifies a gap in understanding the performance of Transformer models like ChatGPT in Question Answering.",
+            "It asserts that while ChatGPT provides contextual answers, there is a lack of detailed metrics on accuracy.",
+            "The rationale expands on this by noting that the existing literature lacks a quantitative assessment of these models in the Question Answering paradigm.",
+            "The draft connects the gap in understanding with the implications of Transformer architectures for accuracy and efficiency in answering questions.",
+            "The evidence excerpt supports the claim about ChatGPT's capability but does not provide specific metrics or assessments that address the identified gap."
+          ],
+          [
+            "GPT-3 shows capabilities in providing context and logic in its answers.",
+            "Question Answering as a task requires clear and precise responses based on given inputs.",
+            "There is an implication of the need for improved consistency in the relationship between contextual understanding and answer precision.",
+            "The draft summary identifies a specific gap in understanding the relationship between GPT-3's contextual abilities and its performance in Question Answering tasks, which is relevant.",
+            "The draft rationale elaborates on the summary, noting GPT-3's abilities while also highlighting the lack of clarity on how these relate to structured Question Answering, which is a critical component of the research gap.",
+            "The evidence excerpt provided supports the claim about GPT-3's capacity for providing logical and contextual answers.",
+            "However, the draft does not specify the types of research methods or frameworks that could be used to investigate this gap, leaving it somewhat vague.",
+            "Overall, while the draft captures an important gap, it lacks depth in detailing specific research approaches or implications of the gap that would guide future research."
+          ]
+        ]
+      },
+      "llm_usage": {
+        "calls": 74,
+        "prompt_tokens": 28234,
+        "completion_tokens": 7429,
+        "total_tokens": 35663,
+        "cost_usd": 0.008692
+      },
+      "single_agent_ranking": {
+        "75": 0.8,
+        "76": 0.7,
+        "77": 0.6
+      }
+    }
+  },
+  "confidence_summary": {
+    "high": 0,
+    "medium": 3,
+    "low": 0,
+    "abstain": 0
+  },
+  "top_opportunities": [
+    {
+      "rank": 1,
+      "gap_id": 76,
+      "type": "underexplored_topic",
+      "entity_a": {
+        "id": 4,
+        "type": "method",
+        "name": "Transformer"
+      },
+      "entity_b": {
+        "id": 36,
+        "type": "task",
+        "name": "Question Answering"
+      },
+      "confidence": {
+        "level": "medium",
+        "reason": "support=1, evidence_strength=0.80"
+      },
+      "inferred": {
+        "summary": "Clarify the need for specific metrics that evaluate the performance of Transformer models like ChatGPT in Question Answering tasks, particularly in terms of accuracy and efficiency.",
+        "rationale": "A more precise statement can help to highlight the lack of empirical studies that measure the effectiveness of such models in this area."
+      },
+      "rarity_score": 0.333081526082213,
+      "support_count": 1,
+      "feasibility": {
+        "overall_score": 0.5333333333333333,
+        "dataset_score": 0.2,
+        "benchmark_score": 0.0,
+        "framework_score": 1.0,
+        "cost_score": 1.0,
+        "complexity_score": 0.5,
+        "maturity_score": 0.5,
+        "cost_tier": "low",
+        "complexity_tier": "med",
+        "maturity_tier": "med",
+        "matched_datasets": [],
+        "matched_benchmarks": [],
+        "matched_frameworks": [
+          {
+            "name": "Transformers",
+            "url": "https://github.com/huggingface/transformers",
+            "source": "dictionary"
+          },
+          {
+            "name": "PyTorch",
+            "url": "https://github.com/pytorch/pytorch",
+            "source": "dictionary"
+          }
+        ],
+        "justification": "The feasibility score of 0.53 indicates a moderate potential for the proposed research gap on evaluating Transformer models in Question Answering tasks. Although there are no matched datasets or benchmarks, the availability of relevant frameworks like Transformers and PyTorch suggests that foundational tools exist for implementation. The low-cost tier indicates accessibility, while the medium complexity and maturity tiers suggest that while some challenges may arise, they are manageable within the current research landscape. Focusing on specific performance metrics can fill the identified empirical gap, making the research relevant and achievable."
+      },
+      "extracted_facts": [
+        {
+          "document_id": 84,
+          "title": "How Does ChatGPT Perform on the United States Medical Licensing Examination (USMLE)? The Implications of Large Language Models for Medical Education and Knowledge Assessment",
+          "doi": "10.2196/45312",
+          "url": "https://openalex.org/W4319460874",
+          "phrase_type": "underexplored",
+          "quote": "we highlight ChatGPT's capacity to provide logic and informational context across the majority of answers",
+          "llm_confidence": 0.8
+        }
+      ]
+    },
+    {
+      "rank": 2,
+      "gap_id": 75,
+      "type": "future_work",
+      "entity_a": {
+        "id": 12,
+        "type": "method",
+        "name": "Fine-tuning"
+      },
+      "entity_b": {
+        "id": 54,
+        "type": "task",
+        "name": "Information Retrieval"
+      },
+      "confidence": {
+        "level": "medium",
+        "reason": "support=1, evidence_strength=0.85"
+      },
+      "inferred": {
+        "summary": "There is insufficient guidance on integrating fine-tuning with information retrieval for non-AI professionals.",
+        "rationale": "The excerpts indicate a scarcity of resources that assist non-AI professionals in applying fine-tuning techniques alongside information retrieval practices. Moreover, the need for ongoing innovation underscores that existing methodologies may not be comprehensive or effective, further emphasizing the gap in accessible education and practical integration among these technologies."
+      },
+      "rarity_score": 0.34542598447004613,
+      "support_count": 1,
+      "feasibility": {
+        "overall_score": 0.41666666666666663,
+        "dataset_score": 0.2,
+        "benchmark_score": 0.0,
+        "framework_score": 0.8,
+        "cost_score": 0.5,
+        "complexity_score": 0.5,
+        "maturity_score": 0.5,
+        "cost_tier": "med",
+        "complexity_tier": "med",
+        "maturity_tier": "med",
+        "matched_datasets": [],
+        "matched_benchmarks": [],
+        "matched_frameworks": [
+          {
+            "name": "hiyouga/LlamaFactory",
+            "url": "https://github.com/hiyouga/LlamaFactory",
+            "stars": 72388,
+            "source": "github"
+          },
+          {
+            "name": "unslothai/unsloth",
+            "url": "https://github.com/unslothai/unsloth",
+            "stars": 67118,
+            "source": "github"
+          },
+          {
+            "name": "run-llama/llama_index",
+            "url": "https://github.com/run-llama/llama_index",
+            "stars": 50294,
+            "source": "github"
+          },
+          {
+            "name": "FunAudioLLM/CosyVoice",
+            "url": "https://github.com/FunAudioLLM/CosyVoice",
+            "stars": 21790,
+            "source": "github"
+          },
+          {
+            "name": "huggingface/peft",
+            "url": "https://github.com/huggingface/peft",
+            "stars": 21299,
+            "source": "github"
+          },
+          {
+            "name": "xming521/WeClone",
+            "url": "https://github.com/xming521/WeClone",
+            "stars": 18037,
+            "source": "github"
+          },
+          {
+            "name": "kvcache-ai/ktransformers",
+            "url": "https://github.com/kvcache-ai/ktransformers",
+            "stars": 17313,
+            "source": "github"
+          },
+          {
+            "name": "bentoml/OpenLLM",
+            "url": "https://github.com/bentoml/OpenLLM",
+            "stars": 12366,
+            "source": "github"
+          },
+          {
+            "name": "axolotl-ai-cloud/axolotl",
+            "url": "https://github.com/axolotl-ai-cloud/axolotl",
+            "stars": 12076,
+            "source": "github"
+          },
+          {
+            "name": "ludwig-ai/ludwig",
+            "url": "https://github.com/ludwig-ai/ludwig",
+            "stars": 11722,
+            "source": "github"
+          }
+        ],
+        "justification": "The feasibility score of 0.42, stemming from a medium cost, complexity, and maturity tier, indicates that while integrating fine-tuning with information retrieval for non-AI professionals presents challenges, it is achievable. The absence of matched datasets and benchmarks scores low (0.2 and 0.0, respectively), highlighting a significant gap in resources. However, the presence of relevant frameworks (scoring 0.8) provides a foundation for development. Non-AI professionals require tailored educational resources, and collaboration with existing frameworks could help bridge the knowledge gap, making the research gap both critical and feasible to address."
+      },
+      "extracted_facts": [
+        {
+          "document_id": 229,
+          "title": "Leveraging Generative AI and Large Language Models: A Comprehensive Roadmap for Healthcare Integration",
+          "doi": "10.3390/healthcare11202776",
+          "url": "https://openalex.org/W4387809804",
+          "phrase_type": "limitation",
+          "quote": "there is scant literature guiding their integration for non-AI professionals",
+          "llm_confidence": 0.9
+        },
+        {
+          "document_id": 229,
+          "title": "Leveraging Generative AI and Large Language Models: A Comprehensive Roadmap for Healthcare Integration",
+          "doi": "10.3390/healthcare11202776",
+          "url": "https://openalex.org/W4387809804",
+          "phrase_type": "future_work",
+          "quote": "Continued innovation in data acquisition, model fine-tuning, prompt strategy development, evaluation, and system implementation is imperative for realizing the full potential of these technologies.",
+          "llm_confidence": 0.8
+        }
+      ]
+    },
+    {
+      "rank": 3,
+      "gap_id": 77,
+      "type": "underexplored_topic",
+      "entity_a": {
+        "id": 35,
+        "type": "method",
+        "name": "GPT-3"
+      },
+      "entity_b": {
+        "id": 36,
+        "type": "task",
+        "name": "Question Answering"
+      },
+      "confidence": {
+        "level": "medium",
+        "reason": "support=1, evidence_strength=0.80"
+      },
+      "inferred": {
+        "summary": "There is a need to explore how GPT-3's contextual abilities enhance its performance in various formats of Question Answering, specifically differentiating structured from unstructured scenarios.",
+        "rationale": "This rewrite emphasizes the exploration of different question formats and calls for specific methodologies, encouraging focused research to understand the varied effectiveness of GPT-3's features."
+      },
+      "rarity_score": 0.2838219683621952,
+      "support_count": 1,
+      "feasibility": {
+        "overall_score": 0.41666666666666663,
+        "dataset_score": 0.2,
+        "benchmark_score": 0.0,
+        "framework_score": 0.8,
+        "cost_score": 0.5,
+        "complexity_score": 0.5,
+        "maturity_score": 0.5,
+        "cost_tier": "med",
+        "complexity_tier": "med",
+        "maturity_tier": "med",
+        "matched_datasets": [],
+        "matched_benchmarks": [],
+        "matched_frameworks": [
+          {
+            "name": "fighting41love/funNLP",
+            "url": "https://github.com/fighting41love/funNLP",
+            "stars": 81398,
+            "source": "github"
+          },
+          {
+            "name": "xtekky/gpt4free",
+            "url": "https://github.com/xtekky/gpt4free",
+            "stars": 66416,
+            "source": "github"
+          },
+          {
+            "name": "Aider-AI/aider",
+            "url": "https://github.com/Aider-AI/aider",
+            "stars": 46583,
+            "source": "github"
+          },
+          {
+            "name": "mouredev/Hello-Python",
+            "url": "https://github.com/mouredev/Hello-Python",
+            "stars": 36116,
+            "source": "github"
+          },
+          {
+            "name": "BlinkDL/RWKV-LM",
+            "url": "https://github.com/BlinkDL/RWKV-LM",
+            "stars": 14572,
+            "source": "github"
+          },
+          {
+            "name": "microsoft/LoRA",
+            "url": "https://github.com/microsoft/LoRA",
+            "stars": 13608,
+            "source": "github"
+          },
+          {
+            "name": "TheR1D/shell_gpt",
+            "url": "https://github.com/TheR1D/shell_gpt",
+            "stars": 12130,
+            "source": "github"
+          },
+          {
+            "name": "FMInference/FlexLLMGen",
+            "url": "https://github.com/FMInference/FlexLLMGen",
+            "stars": 9363,
+            "source": "github"
+          },
+          {
+            "name": "EleutherAI/gpt-neo",
+            "url": "https://github.com/EleutherAI/gpt-neo",
+            "stars": 8275,
+            "source": "github"
+          },
+          {
+            "name": "EleutherAI/gpt-neox",
+            "url": "https://github.com/EleutherAI/gpt-neox",
+            "stars": 7443,
+            "source": "github"
+          }
+        ],
+        "justification": "The feasibility score of 0.42 indicates a medium potential for research on GPT-3's performance across different Question Answering formats. The research gap is supported by a medium complexity level and cost, suggesting manageable resource investment and technical challenges. However, the absence of matched datasets and benchmarks raises concerns about empirical validation and comparison. The presence of relevant frameworks, especially those with substantial community support on platforms like GitHub, provides foundational tools necessary for conducting this research. Overall, while the gap shows promise, the lack of datasets and benchmarks may hinder initial investigations."
+      },
+      "extracted_facts": [
+        {
+          "document_id": 84,
+          "title": "How Does ChatGPT Perform on the United States Medical Licensing Examination (USMLE)? The Implications of Large Language Models for Medical Education and Knowledge Assessment",
+          "doi": "10.2196/45312",
+          "url": "https://openalex.org/W4319460874",
+          "phrase_type": "underexplored",
+          "quote": "we highlight ChatGPT's capacity to provide logic and informational context across the majority of answers",
+          "llm_confidence": 0.8
+        }
+      ]
+    }
+  ],
+  "runtime_seconds": 311.0
+}

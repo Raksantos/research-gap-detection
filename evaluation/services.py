@@ -24,6 +24,7 @@ from evaluation.models import EvaluationRun, ExpertLabel
 from evaluation.strategies import (
     DEFERRED_STRATEGIES,
     FULL_SYSTEM,
+    SINGLE_AGENT,
     STRATEGIES,
     order_from_scores,
 )
@@ -137,6 +138,12 @@ def evaluate_job(
     )
     gap_ids = [gap.id for gap in gaps]
     score_maps = {name: fn(gaps) for name, fn in STRATEGIES.items()}
+
+    single_agent = (job.stats or {}).get("single_agent_ranking")
+    if single_agent:
+        score_maps[SINGLE_AGENT] = {
+            gap.id: float(single_agent.get(str(gap.id), 0.0)) for gap in gaps
+        }
 
     labels = aggregate_labels(job)
     evaluator_count = labels.pop("__evaluators__", 0)

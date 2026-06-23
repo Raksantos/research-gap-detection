@@ -23,6 +23,7 @@ from mapping.models import Entity, MappingJob
 
 if TYPE_CHECKING:
     from agents.llm import LLMGateway
+    from mapping.services.embed import Embedder
 
 
 log = logging.getLogger(__name__)
@@ -301,6 +302,7 @@ def run_gap_detection_pipeline(
     rarity_config: RarityConfig | None = None,
     max_gaps: int | None = None,
     drafter: GapDrafter | None = None,
+    dedup_embedder: "Embedder | None" = None,
 ) -> GapDetectionJob:
     """Run the full gap-detection pipeline under a single GapDetectionJob.
 
@@ -389,7 +391,20 @@ def run_gap_detection_pipeline(
             )
             gaps_created += 1
 
-        job.stats = {**job.stats, "gaps_created": gaps_created, "agents": agent_stats}
+        deduped = 0
+        if dedup_embedder is not None:
+            from gaps.services.dedup import deduplicate_job_gaps
+
+            deduped = deduplicate_job_gaps(job, dedup_embedder)
+            gaps_created -= deduped
+
+        job.stats = {
+            **job.stats,
+            "gaps_created": gaps_created,
+            "deduped": deduped,
+            "agents": agent_stats,
+            "llm_usage": dict(getattr(gateway, "usage", {}) or {}),
+        }
         job.status = GapDetectionJob.Status.SUCCESS
         job.finished_at = timezone.now()
         job.save(update_fields=["stats", "status", "finished_at"])
