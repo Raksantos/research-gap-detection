@@ -22,9 +22,22 @@ class EvaluateJobNoLabelsTests(TestCase):
             result["descriptive"]["retrieval_only"]["spearman_vs_full"]
         )
 
-    def test_single_agent_is_deferred_not_dropped(self):
+    def test_single_agent_not_deferred(self):
         result = evaluate_job(self.job, persist=False)
-        self.assertIn("single_agent", result["deferred_strategies"])
+        self.assertNotIn("single_agent", result["deferred_strategies"])
+        self.assertNotIn("single_agent", result["descriptive"])
+
+    def test_single_agent_included_when_ranking_present(self):
+        gap_ids = list(self.job.gaps.values_list("id", flat=True))
+        self.job.stats = {
+            "single_agent_ranking": {
+                str(gap_ids[0]): 0.9,
+                str(gap_ids[1]): 0.1,
+            }
+        }
+        self.job.save(update_fields=["stats"])
+        result = evaluate_job(self.job, persist=False)
+        self.assertIn("single_agent", result["descriptive"])
 
     def test_persist_creates_run(self):
         result = evaluate_job(self.job, persist=True)

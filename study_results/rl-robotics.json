@@ -1,0 +1,338 @@
+{
+  "theme": "reinforcement learning for robotic manipulation",
+  "slug": "rl-robotics",
+  "sources": [
+    "openalex"
+  ],
+  "limit": 120,
+  "max_gaps": 20,
+  "ingested": 118,
+  "per_source": {
+    "openalex": 120
+  },
+  "mapping_stats": {
+    "documents": 118,
+    "embedded": 118,
+    "clusters": 4,
+    "clustered_documents": 95,
+    "noise_documents": 23,
+    "entities_new": 6,
+    "links_new": 154,
+    "cooccurrence_edges": 32,
+    "cooccurrence_documents": 33
+  },
+  "system_job_id": 14,
+  "baseline_job_id": 15,
+  "gap_stats": {
+    "documents": 118,
+    "progress": {
+      "stage": "classifying",
+      "done": 118,
+      "total": 118
+    },
+    "rare_pairs": 1,
+    "regex_hits": 19,
+    "llm_calls": 106,
+    "llm_cache_hits": 0,
+    "gaps_created": 1,
+    "deduped": 0,
+    "agents": {
+      "writer_calls": 1,
+      "reviewer_calls": 1,
+      "reviewer_rewrites": 1,
+      "reasoning_samples": [
+        [
+          "PPO (Proximal Policy Optimization) is a reinforcement learning algorithm used for optimization in various tasks.",
+          "Grasping requires precise manipulation and control, often modeled as a continuous action space.",
+          "Existing work on PPO may not fully address the unique challenges presented in the grasping domain, such as dynamic interactions with objects.",
+          "Identify the entities involved and their relationship.",
+          "Evaluate the clarity of the draft summary concerning the research gap.",
+          "Assess the draft rationale for supporting evidence and contextual grounding.",
+          "Determine if the draft highlights specific challenges related to grasping tasks in robotics.",
+          "Review whether the draft suggests a clear direction for future research."
+        ]
+      ]
+    },
+    "llm_usage": {
+      "calls": 108,
+      "prompt_tokens": 39203,
+      "completion_tokens": 9467,
+      "total_tokens": 48670,
+      "cost_usd": 0.011564
+    }
+  },
+  "feasibility_assessed": 1,
+  "system_judgement": {
+    "n": 1,
+    "mean_relevance": 3.0,
+    "useful_frac": 0.0,
+    "plausible_frac": 1.0,
+    "novel_frac": 1.0,
+    "trivial_frac": 0.0
+  },
+  "baseline_judgement": {
+    "n": 19,
+    "mean_relevance": 3.053,
+    "useful_frac": 0.105,
+    "plausible_frac": 1.0,
+    "novel_frac": 1.0,
+    "trivial_frac": 0.0
+  },
+  "system_grounding": {
+    "n": 1,
+    "grounded_frac": 0.0,
+    "mean_evidence": 0.0
+  },
+  "baseline_grounding": {
+    "n": 19,
+    "grounded_frac": 0.0,
+    "mean_evidence": 0.0
+  },
+  "metrics": {
+    "job_id": 14,
+    "config": {
+      "k_values": [
+        5,
+        10
+      ],
+      "min_relevance": 4.0,
+      "max_trivial_fraction": 0.5,
+      "relevant_set_definition": "mean relevance >= 4.0 and trivial_fraction <= 0.5",
+      "strategies": [
+        "full_system",
+        "retrieval_only",
+        "no_feasibility",
+        "no_prioritization"
+      ]
+    },
+    "coverage": {
+      "total_gaps": 1,
+      "labeled_gaps": 1,
+      "relevant_gaps": 0,
+      "evaluators": 1
+    },
+    "descriptive": {
+      "retrieval_only": {
+        "spearman_vs_full": null,
+        "kendall_vs_full": null
+      },
+      "no_feasibility": {
+        "spearman_vs_full": null,
+        "kendall_vs_full": null
+      },
+      "no_prioritization": {
+        "spearman_vs_full": null,
+        "kendall_vs_full": null
+      },
+      "single_agent": {
+        "spearman_vs_full": null,
+        "kendall_vs_full": null
+      }
+    },
+    "quality": {
+      "full_system": {
+        "spearman": null,
+        "spearman_p": null,
+        "kendall": null,
+        "kendall_p": null,
+        "precision_at": {
+          "5": null,
+          "10": null
+        },
+        "recall_at": {
+          "5": null,
+          "10": null
+        },
+        "map": null,
+        "ndcg_at": {
+          "5": 1.0,
+          "10": 1.0
+        }
+      },
+      "retrieval_only": {
+        "spearman": null,
+        "spearman_p": null,
+        "kendall": null,
+        "kendall_p": null,
+        "precision_at": {
+          "5": null,
+          "10": null
+        },
+        "recall_at": {
+          "5": null,
+          "10": null
+        },
+        "map": null,
+        "ndcg_at": {
+          "5": 1.0,
+          "10": 1.0
+        }
+      },
+      "no_feasibility": {
+        "spearman": null,
+        "spearman_p": null,
+        "kendall": null,
+        "kendall_p": null,
+        "precision_at": {
+          "5": null,
+          "10": null
+        },
+        "recall_at": {
+          "5": null,
+          "10": null
+        },
+        "map": null,
+        "ndcg_at": {
+          "5": 1.0,
+          "10": 1.0
+        }
+      },
+      "no_prioritization": {
+        "spearman": null,
+        "spearman_p": null,
+        "kendall": null,
+        "kendall_p": null,
+        "precision_at": {
+          "5": null,
+          "10": null
+        },
+        "recall_at": {
+          "5": null,
+          "10": null
+        },
+        "map": null,
+        "ndcg_at": {
+          "5": 1.0,
+          "10": 1.0
+        }
+      },
+      "single_agent": {
+        "spearman": null,
+        "spearman_p": null,
+        "kendall": null,
+        "kendall_p": null,
+        "precision_at": {
+          "5": null,
+          "10": null
+        },
+        "recall_at": {
+          "5": null,
+          "10": null
+        },
+        "map": null,
+        "ndcg_at": {
+          "5": 1.0,
+          "10": 1.0
+        }
+      }
+    },
+    "quality_note": "",
+    "deferred_strategies": {},
+    "evaluation_run_id": 6
+  },
+  "report_metrics": {
+    "runtime_seconds": 237.415454,
+    "total_gaps": 1,
+    "assessed_gaps": 1,
+    "ranked_gaps": 1,
+    "abstained": 1,
+    "pipeline_stats": {
+      "documents": 118,
+      "progress": {
+        "stage": "classifying",
+        "done": 118,
+        "total": 118
+      },
+      "rare_pairs": 1,
+      "regex_hits": 19,
+      "llm_calls": 106,
+      "llm_cache_hits": 0,
+      "gaps_created": 1,
+      "deduped": 0,
+      "agents": {
+        "writer_calls": 1,
+        "reviewer_calls": 1,
+        "reviewer_rewrites": 1,
+        "reasoning_samples": [
+          [
+            "PPO (Proximal Policy Optimization) is a reinforcement learning algorithm used for optimization in various tasks.",
+            "Grasping requires precise manipulation and control, often modeled as a continuous action space.",
+            "Existing work on PPO may not fully address the unique challenges presented in the grasping domain, such as dynamic interactions with objects.",
+            "Identify the entities involved and their relationship.",
+            "Evaluate the clarity of the draft summary concerning the research gap.",
+            "Assess the draft rationale for supporting evidence and contextual grounding.",
+            "Determine if the draft highlights specific challenges related to grasping tasks in robotics.",
+            "Review whether the draft suggests a clear direction for future research."
+          ]
+        ]
+      },
+      "llm_usage": {
+        "calls": 108,
+        "prompt_tokens": 39203,
+        "completion_tokens": 9467,
+        "total_tokens": 48670,
+        "cost_usd": 0.011564
+      },
+      "single_agent_ranking": {
+        "97": 0.85
+      }
+    }
+  },
+  "confidence_summary": {
+    "high": 0,
+    "medium": 0,
+    "low": 0,
+    "abstain": 1
+  },
+  "top_opportunities": [
+    {
+      "rank": 1,
+      "gap_id": 97,
+      "type": "rare_combination",
+      "entity_a": {
+        "id": 2,
+        "type": "method",
+        "name": "PPO"
+      },
+      "entity_b": {
+        "id": 72,
+        "type": "task",
+        "name": "Grasping"
+      },
+      "confidence": {
+        "level": "abstain",
+        "reason": "no corpus support and no extracted evidence"
+      },
+      "inferred": {
+        "summary": "There is a significant research gap in adapting PPO for the specific challenges associated with grasping tasks in robotics, such as dealing with dynamic object interactions and varying environmental conditions.",
+        "rationale": "The proposed edit provides a clearer picture of the unique challenges in grasping tasks and why PPO's adaptation is necessary."
+      },
+      "rarity_score": 0.3866195047977108,
+      "support_count": 0,
+      "feasibility": {
+        "overall_score": 0.3833333333333333,
+        "dataset_score": 0.2,
+        "benchmark_score": 0.0,
+        "framework_score": 1.0,
+        "cost_score": 0.5,
+        "complexity_score": 0.1,
+        "maturity_score": 0.5,
+        "cost_tier": "med",
+        "complexity_tier": "high",
+        "maturity_tier": "med",
+        "matched_datasets": [],
+        "matched_benchmarks": [],
+        "matched_frameworks": [
+          {
+            "name": "Stable-Baselines3",
+            "url": "https://github.com/DLR-RM/stable-baselines3",
+            "source": "dictionary"
+          }
+        ],
+        "justification": "The feasibility score of 0.38 indicates moderate potential for research in adapting PPO for robotics grasping tasks, despite significant challenges associated with cost and complexity. The medium cost tier suggests that resources required for research are manageable, while the high complexity tier highlights the intricate nature of the work. The medium maturity tier suggests some foundational work exists but indicates that more refinement is needed. The absence of matched datasets and benchmarks signifies a lack of established research in this niche, although the identified framework (Stable-Baselines3) provides a relevant starting point for implementation. Overall, while the adaptation of PPO presents challenges, the groundwork exists for further exploration."
+      },
+      "extracted_facts": []
+    }
+  ],
+  "runtime_seconds": 343.6
+}
