@@ -40,7 +40,8 @@ FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PATH="/app/.venv/bin:$PATH"
+    PATH="/app/.venv/bin:$PATH" \
+    HF_HOME=/opt/hf-cache
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libpq5 \
@@ -50,6 +51,13 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY --from=builder --chown=app:app /app /app
+
+# HuggingFace/sentence-transformers model cache. Kept outside /app so the
+# bind mount (.:/app) does not shadow it; backed by the hf_cache named volume
+# in docker-compose so downloaded models persist across container restarts.
+# Pre-created owned by app so the (initially empty) named volume inherits
+# writable ownership.
+RUN mkdir -p /opt/hf-cache && chown app:app /opt/hf-cache
 
 USER app
 

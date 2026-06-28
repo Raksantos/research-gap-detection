@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Research Gap Detection"
+abstract: >-
+  Autonomous multi-agent system for research gap detection and
+  prioritization in scientific literature.
+type: software
+version: 1.0.0
+date-released: "2026-06-28"
+license: MIT
+repository-code: "https://github.com/Raksantos/research-gap-detection"
+url: "https://github.com/Raksantos/research-gap-detection"
+keywords:
+  - research-gap-detection
+  - multi-agent
+  - large-language-models
+  - scientific-literature
+  - natural-language-processing
+authors:
+  - given-names: Bruna
+    family-names: Falcucci
+  - given-names: Bruno
+    family-names: Lemos
+  - given-names: Rodrigo
+    family-names: Santos
+    email: rodrigosnt3@gmail.com

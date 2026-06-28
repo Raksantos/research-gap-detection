@@ -18,6 +18,7 @@ services:
     volumes:
       - .:/app
       - app_venv:/app/.venv
+      - hf_cache:/opt/hf-cache
     ports:
       - 8000:8000
     depends_on:
@@ -34,6 +35,7 @@ services:
     volumes:
       - .:/app
       - app_venv:/app/.venv
+      - hf_cache:/opt/hf-cache
     depends_on:
       db:
         condition: service_healthy
@@ -88,3 +90,4 @@ volumes:
   ollama_models:
   pgdata:
   app_venv:
+  hf_cache:
